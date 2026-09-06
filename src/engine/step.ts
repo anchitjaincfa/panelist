@@ -26,7 +26,7 @@ import type { AdvanceResult, HiddenWorld, SimIntent, SimObservation } from '../s
 import { advance as simAdvance, createHidden, intend } from '../sim/index';
 import { fromIso } from './dates';
 
-import type { GenericHandler, HandlerSlice, StepCtx } from './handlers/kit';
+import type { GenericHandler, Handler, HandlerSlice, StepCtx } from './handlers/kit';
 import { accept, chargeActions, reject } from './handlers/kit';
 import { credentialingHandlers } from './handlers/credentialing';
 import { enrollmentHandlers } from './handlers/enrollment';

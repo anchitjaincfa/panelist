@@ -83,7 +83,7 @@ export const DEDUCTIBLE_CASE = {
   remainingDeductibleCents: 5000,
   coinsuranceBp: 2000,
   copayCents: 0,
-  deductibleAppliedCents: 5000,
+  deductibleApplied: 5000,
   copayAppliedCents: 0,
   coinsBaseCents: 7525,
   coinsuranceCents: 1505,
