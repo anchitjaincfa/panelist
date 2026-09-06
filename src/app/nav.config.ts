@@ -24,6 +24,7 @@ export type NavDomain =
   | "revenue"
   | "independence"
   | "provider"
+  | "evalx"
   | "methodology";
 
 export interface NavEntry {
