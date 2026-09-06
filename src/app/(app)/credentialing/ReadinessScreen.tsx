@@ -4,7 +4,7 @@
  * Readiness per payer. Not a vanity percentage: an ORDERED BLOCKER LIST, cheapest unblock
  * first, with what to do about each one.
  */
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Badge,
   Callout,
@@ -16,15 +16,20 @@ import {
   StatTileGrid,
   Tabs,
 } from "@/components/ui";
-import { credentialingDemoReport } from "@/view/credentialing";
+import { credentialingReportFor } from "@/view/credentialing";
+import { useWorld } from "../WorldProvider";
 import { CredentialingNav, Prose } from "./ui";
 
-const report = credentialingDemoReport();
-
-const providerIds = [...new Set(report.readiness.map((r) => r.providerId))];
-
 export function ReadinessScreen() {
-  const [providerId, setProviderId] = useState(providerIds[0] ?? "");
+  const { state } = useWorld();
+  const report = useMemo(() => credentialingReportFor(state), [state]);
+  const providerIds = useMemo(
+    () => [...new Set(report.readiness.map((r) => r.providerId))],
+    [report]
+  );
+  const [chosen, setChosen] = useState<string | null>(null);
+  const providerId = chosen ?? providerIds[0] ?? "";
+  const setProviderId = setChosen;
   const rows = report.readiness.filter((r) => r.providerId === providerId);
   const worst = rows.length === 0 ? null : rows[rows.length - 1] ?? null;
   const best = rows.length === 0 ? null : rows[0] ?? null;

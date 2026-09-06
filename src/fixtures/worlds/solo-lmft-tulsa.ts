@@ -104,12 +104,19 @@ const payloads: readonly EventPayload[] = [
   { k: 'AdvanceClock', days: 30 },
 
   // ── the independence question ───────────────────────────────────────────────────────────
-  { k: 'SetIndependenceInput', key: 'own.fixedCostCentsPerMonth', value: { t: 'cents', cents: 20000 } },
-  { k: 'SetIndependenceInput', key: 'own.rate90837Cents', value: { t: 'cents', cents: 12525 } },
-  { k: 'SetIndependenceInput', key: 'platform.headway.rate90837Cents', value: { t: 'cents', cents: 12000 } },
-  { k: 'SetIndependenceInput', key: 'platform.headway.monthlyFeeCents', value: { t: 'cents', cents: 0 } },
-  // Genuinely not knowable, and it stays unknown rather than becoming zero.
-  { k: 'SetIndependenceInput', key: 'own.countyBhMemberShareBp', value: { t: 'unknown' } },
+  // SPEC §5.14: own fixed cost $200.00/mo, own 90837 $125.25, platform 90837 $120.00, so the
+  // headline reads 39 sessions/month = 9.0/week at 4.33 weeks to the month. The KEYS are the
+  // ones `engine/independence.ts` actually reads (`INDEPENDENCE_KEYS`); the shipped fixtures
+  // used to invent their own spelling, and every value here was ignored.
+  { k: 'SetIndependenceInput', key: 'own.fixedCostPerMonth', value: { t: 'cents', cents: 20000 } },
+  { k: 'SetIndependenceInput', key: 'own.rate.90837', value: { t: 'cents', cents: 12525 } },
+  { k: 'SetIndependenceInput', key: 'platform.key', value: { t: 'text', s: 'headway' } },
+  { k: 'SetIndependenceInput', key: 'platform.rate.90837', value: { t: 'cents', cents: 12000 } },
+  { k: 'SetIndependenceInput', key: 'platform.monthlyFee', value: { t: 'cents', cents: 0 } },
+  // Two clients still on the platform's contract at Northbridge. What happens to their
+  // coverage if she leaves is NOT knowable from here and the exit panel says so.
+  { k: 'SetIndependenceInput', key: 'exit.activeClients.nbh', value: { t: 'int', n: 2 } },
+  { k: 'MarkContractHeldByPlatform', payerId: 'nbh', platformKey: 'headway', heldByPlatform: true },
   { k: 'SetIndependenceHorizon', months: 24 },
 ];
 

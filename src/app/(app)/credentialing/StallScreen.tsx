@@ -1,5 +1,7 @@
 "use client";
 
+import { useMemo } from "react";
+
 /**
  * Stalls, the follow-up agent and the panel-closure packet — one screen, because they are one
  * decision: this file is not moving, here is the message to send today, and here is the packet
@@ -20,10 +22,9 @@ import {
   StatTileGrid,
 } from "@/components/ui";
 import type { StallReport } from "@/fixtures/credentialing/report";
-import { credentialingDemoReport } from "@/view/credentialing";
+import { credentialingReportFor } from "@/view/credentialing";
+import { useWorld } from "../WorldProvider";
 import { CredentialingNav, DayCell, DraftBlock, Prose, TONE_OF } from "./ui";
-
-const report = credentialingDemoReport();
 
 const STATUS_TONE = {
   done: "ok",
@@ -62,6 +63,9 @@ const stallColumns: readonly Column<StallReport>[] = [
 ];
 
 export function StallScreen() {
+  const { state } = useWorld();
+  const report = useMemo(() => credentialingReportFor(state), [state]);
+
   const moneyTile = report.tiles.find((t) => t.key === "money_waiting") ?? null;
   const stalledTile = report.tiles.find((t) => t.key === "stalled") ?? null;
 

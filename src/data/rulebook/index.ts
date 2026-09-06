@@ -26,6 +26,15 @@ export * from './platforms';
 export * from './timelyFiling';
 export * from './telehealth';
 
+/* Domain rulebooks added by the breadth agents. Re-exported here so that
+ * `data/rulebook` is one barrel and no consumer has to know which file a cited
+ * constant lives in. (Integration: these five were missing.) */
+export * from './caqh';
+export * from './credentialing';
+export * from './enrollment';
+export * from './revenue';
+export * from './public';
+
 /**
  * Copy that must never appear in this product is enumerated in `ci/banned-copy.txt`, NOT here.
  * Listing the literals in a source file would make the CI grep fire on the guard itself.

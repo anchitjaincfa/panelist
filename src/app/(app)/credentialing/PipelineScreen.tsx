@@ -1,5 +1,7 @@
 "use client";
 
+import { useMemo } from "react";
+
 /**
  * The pipeline board: ten states, per-application, with the three facts kept apart.
  * Every value on screen comes from `CREDENTIALING_SNAPSHOT`, which is the output of
@@ -23,14 +25,16 @@ import {
 } from "@/components/ui";
 import type {
   ApplicationReport,
+  CredentialingReport,
   FirstDollarReport,
 } from "@/fixtures/credentialing/report";
-import { credentialingDemoReport } from "@/view/credentialing";
+import { credentialingReportFor } from "@/view/credentialing";
+import { useWorld } from "../WorldProvider";
 import { CredentialingNav, DayCell, PIPELINE_TONE_OF, Prose, TONE_OF } from "./ui";
 
-const report = credentialingDemoReport();
-
-const applicationColumns: readonly Column<ApplicationReport>[] = [
+/** A function of the report: one cell needs the report's own explanatory note. */
+function applicationColumns(report: CredentialingReport): readonly Column<ApplicationReport>[] {
+  return [
   {
     id: "payer",
     header: "Plan",
@@ -118,7 +122,8 @@ const applicationColumns: readonly Column<ApplicationReport>[] = [
     cell: (r) => r.daysToFirstDollarLabel,
     engineValue: (r) => r.daysToFirstDollarLabel,
   },
-];
+  ];
+}
 
 const firstDollarColumns: readonly Column<FirstDollarReport>[] = [
   { id: "rank", header: "#", numeric: true, cell: (r) => String(r.rank), engineValue: (r) => r.rank },
@@ -140,6 +145,9 @@ const firstDollarColumns: readonly Column<FirstDollarReport>[] = [
 ];
 
 export function PipelineScreen() {
+  const { state } = useWorld();
+  const report = useMemo(() => credentialingReportFor(state), [state]);
+
   if (report.applications.length === 0) {
     return (
       <EmptyState
@@ -204,7 +212,7 @@ export function PipelineScreen() {
           <SectionHeader level={3} title="Applications" />
         </CardHeader>
         <DataTable
-          columns={applicationColumns}
+          columns={applicationColumns(report)}
           rows={report.applications}
           rowKey={(r) => r.applicationId}
           caption="Applications by plan, with the three facts kept apart"

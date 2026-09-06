@@ -35,6 +35,7 @@ import {
   MEDICARE_NONFACILITY_ALLOWED_CENTS, MEDICARE_RETRO_DAYS, medicareAllowedCents,
   medicareDifferentialBp, MEDICARE_LICENSE_DIFFERENTIAL_BP,
 } from '../data/rulebook/medicare';
+import { carcDefinition } from '../data/rulebook/carc';
 import { payer } from '../data/rulebook/payers';
 import {
   APPEAL_WINDOW_ASSUMPTION_PREFIX, AR_AGING_BUCKETS, ASSUMED_LICENSE_TYPE,
@@ -44,6 +45,7 @@ import {
   OWN_RATE_90837_ASSUMPTION_KEY, TIMELY_FILING_ASSUMPTION_PREFIX,
 } from '../data/rulebook/revenue';
 import { APPEAL_WINDOW_DEFAULT_DAYS, TIMELY_FILING_DEFAULT_DAYS } from '../data/rulebook/timelyFiling';
+import { firstDollarDay } from './credentialing';
 import { addDays } from './dates';
 import { integer, money, moneyOrUnknown, percent } from './format';
 import {
@@ -322,10 +324,10 @@ export type OwnContractRate = {
 export function ownContractRate90837(state: WorldState): OwnContractRate {
   const key = OWN_RATE_90837_ASSUMPTION_KEY;
   const grain = primaryOwnGrain(state);
-  // ONE key, read from both places an operator can set it. A4's analyzer writes to
-  // `state.assumptions` through `SetAssumption`; `SetIndependenceInput` writes to
-  // `state.independence.inputs`. Neither surface may own a second number.
-  const fromInput = state.assumptions[key] ?? state.independence.inputs[key];
+  // ONE key, read from both places an operator can set it, IN THE SAME ORDER the analyzer
+  // reads them (`engine/independence.ts` `storedValue`): the independence input wins over the
+  // shared assumption. Two readers with opposite precedence is two numbers on two screens.
+  const fromInput = state.independence.inputs[key] ?? state.assumptions[key];
   if (fromInput !== undefined && fromInput.t === 'cents') {
     return { key, cents: cents(fromInput.cents), isUserSet: true, basis: 'user_override', grain };
   }
@@ -619,6 +621,55 @@ export function claimWriteOffCents(claim: ObservedClaim): Cents {
 
 export function claimPatientPaidCents(claim: ObservedClaim): Cents {
   return sumCents(claim.patientPayments.map((p) => cents(p.amountCents)));
+}
+
+/**
+ * THE ONE DEFINITION of "amount at risk" in Panelist.
+ *
+ * Billed charges on adjudicated lines the payer paid NOTHING on, where the reason is a real
+ * denial — PR-* is patient responsibility and CO-45 alone is a contractual write-down, so
+ * neither counts. ZERO additional rounding: an integer sum of already-integer line charges
+ * (CONTRACT §4c).
+ *
+ * INTEGRATION NOTE. Three domains had three different definitions of this quantity and two of
+ * them could land on the same screen: A2's billed-and-unpaid, A3's allowed-minus-paid, and
+ * A6's not-covered-and-not-already-denied (which counted a fully PAID claim as at risk
+ * whenever no enrollment segment was visible). This is now the only one. `engine/enrollment.ts`
+ * and `engine/roster.ts` both call it; invariant I24 asserts they cannot drift apart again.
+ * A3's deadline exposure keeps its own name — `totalDeadlineExposureCents` — because it is a
+ * different quantity (an open balance against a filing or appeal clock), not a second opinion
+ * about this one.
+ */
+export function amountAtRiskCents(claim: ObservedClaim): Cents {
+  const adj = claim.adjudication;
+  if (adj === null) return ZERO;
+  const parts: Cents[] = [];
+  for (const line of claim.lines) {
+    let adjudicated = false;
+    let paid = 0;
+    let denied = false;
+    for (const al of adj.lines) {
+      if (al.claimLineId !== line.id) continue;
+      adjudicated = true;
+      paid = al.paidCents;
+      for (const c of al.carcs) {
+        const d = carcDefinition(c);
+        if (d === null) continue;
+        if (d.group === 'PR' || c === 'CO-45') continue;
+        denied = true;
+      }
+    }
+    if (!adjudicated) continue;
+    if (!denied) continue;
+    if (paid !== 0) continue;
+    parts.push(cents(line.chargeCents));
+  }
+  return sumCents(parts);
+}
+
+/** The same definition, summed over every claim in the world. Counted once per claim. */
+export function totalAmountAtRiskCents(state: WorldState): Cents {
+  return sumCents(orderedClaims(state).map(amountAtRiskCents));
 }
 
 export function claimIsDenied(claim: ObservedClaim): boolean {
@@ -972,7 +1023,7 @@ export function grainProjections(state: WorldState): readonly GrainProjection[] 
       perSessionAllowedCents: perSession,
       // Integer count times an already-rounded per-line amount. No mean is re-multiplied.
       monthlyCents: perSession === null ? null : timesUnits(perSession, sessionsPerMonth),
-      firstPayableDay: firstPayableDayForGrain(state, key),
+      firstPayableDay: firstCashDayForGrain(state, key),
       dependsOnAssumption: entry === null ? true : entry.isAssumption,
     });
   }
@@ -1014,13 +1065,22 @@ export function projectionPoints(
 }
 
 /**
- * The first day the projection turns positive for a grain.
+ * THE day cash first arrives at a grain.
  *
- * TODO(view): `firstDollarDayByGrain` — A1's `daysToFirstDollar` is not exposed as a NUMBER by
- * the frozen `view/credentialing.ts` signature (`firstDollarView` returns `Text` and a
- * `TableModel` only). Until it is, this derives the same day from the enrollment segments both
- * domains read, and the crosscheck that pins them together cannot be written.
+ * A1 owns the composition (submission -> committee -> effective -> ROSTER LOAD -> first claim
+ * -> payment lag) in `credentialing.firstDollarDay`. A3 calls it rather than recomputing it:
+ * before integration this read the enrollment segment's effective date instead, which is the
+ * day COVERAGE starts, not the day money lands, and the two numbers sat on adjacent screens.
+ * Where there is no application at the grain there is no timeline to project, so the observed
+ * effective date is the honest floor. Invariant I23 pins the two together.
  */
+export function firstCashDayForGrain(state: WorldState, key: EnrollmentKey): EpochDay | null {
+  const projected = firstDollarDay(state, key);
+  if (projected !== null) return projected;
+  return firstPayableDayForGrain(state, key);
+}
+
+/** The first day the projection turns positive for a grain. */
 export function firstPositiveDayByGrain(
   state: WorldState,
 ): readonly { readonly grainKeyString: string; readonly onDay: EpochDay | null }[] {
@@ -1127,7 +1187,13 @@ export function exposures(state: WorldState): readonly Exposure[] {
   });
 }
 
-export function totalAtRiskCents(state: WorldState): Cents | null {
+/**
+ * A3's DEADLINE EXPOSURE — the open balance on claims with a filing, retro, hold or appeal
+ * clock still running. This is NOT `totalAmountAtRiskCents`: an unpaid balance the plan has
+ * not refused yet is exposure to a deadline, not money already at risk. Renamed during
+ * integration because it shared a name with A2's quantity and shipped beside it.
+ */
+export function totalDeadlineExposureCents(state: WorldState): Cents | null {
   const seen = new Set<string>();
   const amounts: Cents[] = [];
   for (const e of exposures(state)) {

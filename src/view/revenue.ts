@@ -18,7 +18,8 @@ import {
   appealDeadlineDay, arBuckets, benchmarkComparisons, claimLineMoney, claimMoney,
   cptLabel, endingArCents, exposures, feeBasisLabel, feeScheduleRows, grainProjections,
   minutesLabel, orderedClaims, ownContractRate90837, practiceDaysInAr, projectionPoints,
-  totalBilledCents, timelyFilingDeadlineDay, timelyFilingDays, totalAtRiskCents,
+  totalBilledCents, timelyFilingDeadlineDay, timelyFilingDays, totalDeadlineExposureCents,
+  totalAmountAtRiskCents,
 } from '../engine/revenue';
 import { payerLabel } from '../data/rulebook/payers';
 import {
@@ -147,7 +148,10 @@ export type ExposureRowModel = {
 
 export type ExposureView = {
   readonly rows: readonly ExposureRowModel[];
-  readonly totalAtRiskLabel: Text;
+  readonly totalDeadlineExposureLabel: Text;
+  /** THE shared definition (`engine/revenue.amountAtRiskCents`). Same number the denial
+   * triage and the roster exposure panel show. */
+  readonly totalAmountAtRiskLabel: Text;
 };
 
 /* ────────────────────────────── additive models ────────────────────────────── */
@@ -306,9 +310,9 @@ export function ledgerView(state: WorldState): LedgerView {
       assumptionKey: 'plan.coinsuranceBp',
     },
     {
-      label: 'At risk',
-      value: moneyOrUnknown(totalAtRiskCents(state)),
-      caption: 'against a filing or appeal deadline',
+      label: 'Against a deadline',
+      value: moneyOrUnknown(totalDeadlineExposureCents(state)),
+      caption: 'open balance with a filing or appeal clock running',
       tone: 'late',
       dependsOnAssumption: false,
       assumptionKey: null,
@@ -442,7 +446,8 @@ export function exposureView(state: WorldState): ExposureView {
       deadlineChip: chipModel(state, e.deadlineDay),
       whatHappensIfMissed: e.consequence,
     })),
-    totalAtRiskLabel: moneyOrUnknown(totalAtRiskCents(state)),
+    totalDeadlineExposureLabel: moneyOrUnknown(totalDeadlineExposureCents(state)),
+    totalAmountAtRiskLabel: money(totalAmountAtRiskCents(state)),
   };
 }
 

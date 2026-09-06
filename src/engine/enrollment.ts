@@ -45,6 +45,7 @@ import {
   dateDisplay, dayCount, integer, money, percent, relativeDays,
 } from './format';
 import { cents, divRound, sumCents, ZERO } from './money';
+import { amountAtRiskCents } from './revenue';
 
 /* ══════════════════════════════ shared shapes ══════════════════════════════ */
 
@@ -190,35 +191,10 @@ export function isDenied(claim: ObservedClaim): boolean {
 }
 
 /**
- * Billed and unpaid. ZERO additional rounding: an integer sum of already-integer line charges
- * for lines the payer paid nothing on. (CONTRACT §4c)
+ * Billed and unpaid. THE definition lives in `engine/revenue.ts` and this is a re-export, not
+ * a second implementation — see the integration note there. (CONTRACT §4c)
  */
-export function amountAtRiskCents(claim: ObservedClaim): Cents {
-  const adj = claim.adjudication;
-  if (adj === null) return ZERO;
-  const parts: Cents[] = [];
-  for (const line of claim.lines) {
-    let adjudicated = false;
-    let paid = 0;
-    let denied = false;
-    for (const al of adj.lines) {
-      if (al.claimLineId !== line.id) continue;
-      adjudicated = true;
-      paid = al.paidCents;
-      for (const c of al.carcs) {
-        const d = carcDefinition(c);
-        if (d === null) continue;
-        if (d.group === 'PR' || c === 'CO-45') continue;
-        denied = true;
-      }
-    }
-    if (!adjudicated) continue;
-    if (!denied) continue;
-    if (paid !== 0) continue;
-    parts.push(cents(line.chargeCents));
-  }
-  return sumCents(parts);
-}
+export { amountAtRiskCents } from './revenue';
 
 /** THE timely-filing deadline. Date of service plus the payer window. Invariant I16. */
 export function timelyFilingDeadline(claim: ObservedClaim): EpochDay {

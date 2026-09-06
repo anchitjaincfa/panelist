@@ -60,11 +60,18 @@ export const NORTHGATE_DENIED_LABEL = '$200.00';
 export const NORTHGATE_DENIED_CLAIM_COUNT = 1;
 
 /**
- * clm_2 (hire B, no segment at all) is at risk. clm_3 is the owner's and IS covered by the
- * active segment from day 20, so it is not at risk. One claim, $200.00.
+ * clm_2 (hire B, no segment at all) sits outside any knowable active segment. clm_3 is the
+ * owner's and IS covered by the active segment from day 20, so it is not exposed.
+ *
+ * INTEGRATION: "at risk" is now the ONE definition in `engine/revenue.amountAtRiskCents` —
+ * billed charges the payer paid NOTHING on. clm_2 has not been adjudicated at all, so the
+ * payer has refused nothing and the money at risk is $0.00. The claim is still uncovered, and
+ * that is now reported as a COUNT (`uncoveredClaimCount`) rather than as a dollar figure that
+ * disagreed with the denial triage on the next screen over.
  */
-export const NORTHGATE_AT_RISK_CENTS = 20_000;
-export const NORTHGATE_AT_RISK_CLAIM_COUNT = 1;
+export const NORTHGATE_AT_RISK_CENTS = 0;
+export const NORTHGATE_AT_RISK_CLAIM_COUNT = 0;
+export const NORTHGATE_UNCOVERED_CLAIM_COUNT = 1;
 
 /** ros_1: submitted day 0, loaded day 14. Observed submit-to-load lag = 14 days. */
 export const ROS1_LOAD_LAG_DAYS = 14;

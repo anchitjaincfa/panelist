@@ -217,6 +217,7 @@ describe('roster membership is not linkage', () => {
     expect(x.deniedClaimCount).toBe(E.NORTHGATE_DENIED_CLAIM_COUNT);
     expect(x.atRiskCents).toBe(E.NORTHGATE_AT_RISK_CENTS);
     expect(x.atRiskClaimCount).toBe(E.NORTHGATE_AT_RISK_CLAIM_COUNT);
+    expect(x.uncoveredClaimCount).toBe(E.NORTHGATE_UNCOVERED_CLAIM_COUNT);
   });
 
   it('a claim at a different tax ID is not this group\'s exposure', () => {
