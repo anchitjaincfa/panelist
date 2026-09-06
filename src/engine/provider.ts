@@ -39,6 +39,7 @@ import {
   CAQH_ATTESTATION_DAYS, MALPRACTICE_MINIMUM_CENTS, WORK_HISTORY_GAP_DAYS,
 } from '../data/rulebook/process';
 import { addDays, toIso, tryFromIso } from './dates';
+import { applicationTimeline } from './credentialing';
 import {
   dateDisplay, dayCount, integer, money, pluralize, relativeDays, UNKNOWN,
 } from './format';
@@ -346,29 +347,33 @@ export function openApplications(
 }
 
 /**
- * Projected committee dates for every open application, from the payer's published or modelled
- * processing window. These are PROJECTIONS from the submission date — never a date a payer
- * told us, and labelled as such wherever they are rendered.
+ * Projected committee dates for every open application. These are PROJECTIONS — never a date a
+ * payer told us — and labelled as such wherever they are rendered.
+ *
+ * INTEGRATION: the days come from A1's `applicationTimeline`, which is the single owner of
+ * every projected credentialing date. This function used to recompute `submittedOn + p50/p90`
+ * itself; A1's anchor is not always the submission day (an unsubmitted application anchors on
+ * today), so the expirables radar and the credentialing board could put a different committee
+ * date on two screens for the same application.
  */
 export function milestones(state: WorldState, providerId: string): readonly Milestone[] {
   const out: Milestone[] = [];
   for (const app of openApplications(state, providerId)) {
-    const submitted = app.submittedOn;
-    if (submitted === null) continue;
-    const def = payer(app.grain.payerId);
-    if (def === null) continue;
+    if (app.submittedOn === null) continue;
+    const t = applicationTimeline(state, app);
+    if (t.terminal) continue;
     out.push({
       applicationId: app.id,
       payerId: app.grain.payerId,
       label: 'projected committee date (median)',
-      day: addDays(submitted, def.p50Days),
+      day: t.expectedByP50,
       severe: true,
     });
     out.push({
       applicationId: app.id,
       payerId: app.grain.payerId,
       label: 'projected committee date (90th percentile)',
-      day: addDays(submitted, def.p90Days),
+      day: t.expectedByP90,
       severe: false,
     });
   }

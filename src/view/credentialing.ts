@@ -8,7 +8,6 @@
  */
 import type { WorldState } from '../core/world';
 import { credentialingReport } from '../engine/credentialing';
-import { credentialingFixtureWorld } from '../fixtures/credentialing/world';
 import type {
   ApplicationReport, BlockerReport, CredentialingReport, FirstDollarReport,
   FollowUpPlanReport, PanelClosurePacketReport, RecredentialEntryReport, ReportDay, ReportStat,
@@ -134,16 +133,16 @@ export type FollowUpView = {
 };
 
 /**
- * The report for the demonstration world.
+ * THE credentialing report for the live world. `app/**` may not import `engine/**` directly
+ * (Boundary 2), so the four screens call this.
  *
- * `app/**` may not import `engine/**` directly (Boundary 2), and `WorldProvider` does not yet
- * hand the UI a live `WorldState` — CONTRACT §5.17's `useWorld()` returning `{state, dispatch,
- * today}` is still Foundation's TODO(f2). Until it does, the screens render THIS world, which
- * is computed from the A1 fixture through `engine/step` on every call. Swapping it for
- * `credentialingReport(useWorld().state)` is a one-line change in each screen.
+ * INTEGRATION: this replaced `credentialingDemoReport()`, which folded A1's private fixture
+ * (`fixtures/credentialing/world.ts`, now deleted) on every call. That fixture existed only
+ * because A3's and A5's handlers were stubs when A1 built; they have landed, so the shipped
+ * scenarios produce the same report from real events.
  */
-export function credentialingDemoReport(): CredentialingReport {
-  return credentialingReport(credentialingFixtureWorld());
+export function credentialingReportFor(state: WorldState): CredentialingReport {
+  return credentialingReport(state);
 }
 
 /* ────────────────────────────── shared shaping ────────────────────────────── */

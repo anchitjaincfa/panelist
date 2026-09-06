@@ -6,13 +6,15 @@
  * `MoneyText` takes a STRING. `DataTable` never sorts, so every row list here is already in
  * its final order. There is no arithmetic in this file and no hex literal.
  */
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Badge, Callout, Card, CardBody, CardHeader, DataTable, DayChip, EmptyState, KeyValueList,
   MoneyText, SectionHeader, StatTile, StatTileGrid, Tabs, type Column,
 } from '@/components/ui';
+import { useWorld } from '../WorldProvider';
 import {
-  DEFAULT_REVENUE_SCENARIO_ID, revenueBundle,
+  revenueBundleFor,
+  type RevenueBundle,
   type ArBucketRowModel, type BenchmarkRowModel, type ClaimRowModel, type ExposureRowModel,
   type FeeScheduleRowModel, type ProjectionPointModel,
 } from '@/view/revenue';
@@ -22,7 +24,11 @@ type TabId = (typeof TAB_IDS)[number];
 
 export function RevenueScreen() {
   const [tab, setTab] = useState<TabId>('ledger');
-  const bundle = revenueBundle(DEFAULT_REVENUE_SCENARIO_ID);
+  const { state } = useWorld();
+  const bundle = useMemo(
+    () => revenueBundleFor(state, state.meta.scenarioId),
+    [state]
+  );
 
   return (
     <div className="space-y-6">
@@ -74,7 +80,7 @@ function asTabId(id: string): TabId {
   return 'ledger';
 }
 
-type Bundle = ReturnType<typeof revenueBundle>;
+type Bundle = RevenueBundle;
 
 /* ────────────────────────────── claims ────────────────────────────── */
 
@@ -444,10 +450,16 @@ function Exposure({ bundle }: { readonly bundle: Bundle }) {
     <div className="space-y-4">
       <StatTileGrid>
         <StatTile
-          label="Total at risk"
-          value={<MoneyText value={bundle.exposure.totalAtRiskLabel} size="xl" tone="late" />}
-          detail="against a filing or appeal deadline"
-          data-engine-value={bundle.exposure.totalAtRiskLabel}
+          label="Against a deadline"
+          value={<MoneyText value={bundle.exposure.totalDeadlineExposureLabel} size="xl" tone="late" />}
+          detail="open balance with a filing or appeal clock still running"
+          data-engine-value={bundle.exposure.totalDeadlineExposureLabel}
+        />
+        <StatTile
+          label="Billed and unpaid"
+          value={<MoneyText value={bundle.exposure.totalAmountAtRiskLabel} size="xl" tone="late" />}
+          detail="charges the plan paid nothing on — the same figure the denial triage shows"
+          data-engine-value={bundle.exposure.totalAmountAtRiskLabel}
         />
       </StatTileGrid>
 

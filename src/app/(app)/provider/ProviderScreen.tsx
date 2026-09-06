@@ -10,6 +10,7 @@
  */
 
 import { useMemo, useState } from "react";
+import { useWorld } from "../WorldProvider";
 import {
   Badge,
   Callout,
@@ -31,7 +32,7 @@ import {
 } from "@/components/ui";
 import {
   chipTone,
-  demoProviderScreens,
+  providerScreens,
   formatGapExplanation,
   type CaqhSectionRowModel,
   type Dated,
@@ -714,7 +715,8 @@ const TABS = [
 ];
 
 export function ProviderScreen() {
-  const models = useMemo(() => demoProviderScreens(), []);
+  const { state } = useWorld();
+  const models = useMemo(() => providerScreens(state), [state]);
   const [providerId, setProviderId] = useState(models[0]?.providerId ?? "");
   const [tab, setTab] = useState("profile");
 

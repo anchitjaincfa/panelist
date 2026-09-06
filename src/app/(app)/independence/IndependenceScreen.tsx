@@ -11,7 +11,8 @@
  * on an assumption you can edit", and that marker opens the drawer.
  */
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useWorld } from "../WorldProvider";
 import {
   Badge,
   Callout,
@@ -29,15 +30,13 @@ import {
   type KeyValueRow,
 } from "@/components/ui";
 import {
-  defaultIndependenceModel,
+  independenceModel,
   type AssumptionRowModel,
   type ExitCostRowModel,
   type PlatformCardModel,
   type ScenarioRankRowModel,
 } from "@/view/independence";
 import type { TableRow } from "@/view/primitives";
-
-const model = defaultIndependenceModel();
 
 function tableColumns(
   columns: readonly { readonly key: string; readonly label: string; readonly align: "left" | "right"; readonly numericLike: boolean }[]
@@ -53,6 +52,8 @@ function tableColumns(
 }
 
 export function IndependenceScreen() {
+  const { state } = useWorld();
+  const model = useMemo(() => independenceModel(state), [state]);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const be = model.breakEven;

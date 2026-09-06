@@ -23,6 +23,7 @@ import { ceilDiv } from '../../engine/money';
 import { initial, world } from '../../engine/step';
 import { DEFAULT_SCENARIO_ID, scenario } from '../../fixtures/worlds/index';
 import { money } from '../../engine/format';
+import { ownContractRate90837 } from '../../engine/revenue';
 import { feeScheduleView } from '../../view/revenue';
 import { breakEvenView, ownRateAgreesWithLedger } from '../../view/independence';
 
@@ -287,11 +288,33 @@ describe('I22 · the break-even own rate and the ledger read the same number', (
     const w = baseWorld();
     const overridden = {
       ...w,
-      assumptions: { ...w.assumptions, 'own.rate.90837': { t: 'cents', cents: 14000 } as const },
+      independence: {
+        ...w.independence,
+        inputs: { ...w.independence.inputs, 'own.rate.90837': { t: 'cents', cents: 14000 } as const },
+      },
     };
     expect(resolveOwnRate90837(overridden).value).toBe(14000);
     expect(resolveOwnRate90837(overridden).isUserSet).toBe(true);
     expect(breakEvenView(overridden).ownRateLabel).toBe('$140.00');
+    // ...and the ledger, which reads the same key through `ownContractRate90837`.
+    expect(ownContractRate90837(overridden).cents).toBe(14000);
+  });
+
+  it('reads the two stores in ONE order: the analyzer input beats the shared assumption', () => {
+    // INTEGRATION. `SetIndependenceInput` writes `independence.inputs`; `SetAssumption` writes
+    // `assumptions`. A4 read inputs first and A3 read assumptions first, so a world carrying
+    // both showed two different own-contract rates on two adjacent screens. One order now.
+    const w = baseWorld();
+    const both = {
+      ...w,
+      assumptions: { ...w.assumptions, 'own.rate.90837': { t: 'cents', cents: 9900 } as const },
+      independence: {
+        ...w.independence,
+        inputs: { ...w.independence.inputs, 'own.rate.90837': { t: 'cents', cents: 14000 } as const },
+      },
+    };
+    expect(resolveOwnRate90837(both).value).toBe(14000);
+    expect(ownContractRate90837(both).cents).toBe(14000);
   });
 });
 

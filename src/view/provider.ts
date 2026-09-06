@@ -13,7 +13,6 @@
  */
 import type { WorldState } from '../core/world';
 import { providerScreenModel, providerScreenModels } from '../engine/provider';
-import { providerDemoWorld } from '../fixtures/provider/world';
 import type { PageHeader, ScreenModel, StatTileModel, Text } from './primitives';
 import { SYNTHETIC_DATA_NOTICE } from './primitives';
 
@@ -342,20 +341,4 @@ export function providerScreen(
   return { header: PROVIDER_HEADER, body, empty: null, error: null };
 }
 
-/**
- * The compiled-in provider world, shaped for the screen.
- *
- * `WorldProvider` currently hands the UI a `WorldSpec` rather than a reduced `WorldState`, so
- * the provider screen reads the compiled-in demo world. When `useWorld()` returns
- * `{state, dispatch, today}` this becomes `providerScreens(state)` and nothing else changes:
- * the models, and every string in them, are already computed the same way.
- */
-const DEMO_WORLD: WorldState = providerDemoWorld();
 
-export function demoProviderScreens(): readonly ProviderScreenModel[] {
-  return providerScreens(DEMO_WORLD);
-}
-
-export function demoProviderScreen(providerId: string): ScreenModel<ProviderScreenModel> {
-  return providerScreen(DEMO_WORLD, providerId);
-}

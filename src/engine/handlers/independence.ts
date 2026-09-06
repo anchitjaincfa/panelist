@@ -13,7 +13,7 @@
  */
 import type { AssumptionValue } from '../../core/events';
 import { PAYER_IDS } from '../../core/ids';
-import { platformDefault } from '../../data/rulebook/platforms';
+import { isIndependenceInputKey, platformDefault } from '../../data/rulebook/platforms';
 import type { HandlerSlice } from './kit';
 import { accept, reject } from './kit';
 
@@ -49,6 +49,11 @@ function badPayload(v: AssumptionValue): string | null {
 export const independenceHandlers = {
   SetIndependenceInput: (state, ev) => {
     if (ev.key.length === 0) return reject('BAD_PAYLOAD', 'independence input key is empty');
+    // A key no reader looks at is a silent no-op that reads as a success. See
+    // `isIndependenceInputKey` for the four fixtures this caught.
+    if (!isIndependenceInputKey(ev.key)) {
+      return reject('BAD_PAYLOAD', `no independence input is read from the key ${ev.key}`);
+    }
     const bad = badPayload(ev.value);
     if (bad !== null) return reject('BAD_PAYLOAD', bad);
     return accept({

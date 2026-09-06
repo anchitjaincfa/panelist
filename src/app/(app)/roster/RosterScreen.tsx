@@ -8,7 +8,7 @@
  * a `components/ui` primitive.
  */
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Badge,
@@ -27,8 +27,7 @@ import {
   type TabItem,
 } from "@/components/ui";
 import {
-  defaultRosterScenarioId,
-  rosterWorkspaceForScenario,
+  rosterWorkspaceFor,
   type MemberLinkageRowModel,
   type PathComparisonModel,
   type PathSideModel,
@@ -38,6 +37,7 @@ import {
 } from "@/view/roster";
 import type { Day, TableModel, TableRow, Tone as ViewTone } from "@/view/primitives";
 import type { Tone } from "@/components/ui";
+import { useWorld } from "../WorldProvider";
 
 type TabId = "roster" | "paths" | "submissions" | "approvals";
 
@@ -442,24 +442,13 @@ function ApprovalsTab({ workspace }: { readonly workspace: RosterWorkspace }) {
 
 /* ────────────────────────────── the screen ────────────────────────────── */
 
-export function RosterScreen({ scenarioId }: { readonly scenarioId?: string | undefined }) {
-  const id = scenarioId ?? defaultRosterScenarioId();
-  const workspace = rosterWorkspaceForScenario(id);
+export function RosterScreen() {
+  const { state } = useWorld();
+  const workspace = useMemo(
+    () => rosterWorkspaceFor(state, state.meta.scenarioId),
+    [state]
+  );
   const [tab, setTab] = useState<TabId>("roster");
-
-  if (workspace === null) {
-    return (
-      <EmptyState
-        title="No such scenario"
-        description="Pick one of the compiled-in demos instead."
-        action={
-          <Link href="/roster" className="text-accent">
-            Back to the default roster
-          </Link>
-        }
-      />
-    );
-  }
 
   return (
     <>
@@ -492,11 +481,9 @@ export function RosterScreen({ scenarioId }: { readonly scenarioId?: string | un
         Scenario{" "}
         <span data-engine-value={workspace.scenarioId}>{workspace.scenarioId}</span>
         {" · "}
-        {workspace.scenarioIds.map((s) => (
-          <Link key={s} href={`/roster/${s}`} className="mr-2 text-accent hover:underline">
-            {s}
-          </Link>
-        ))}
+        <Link href="/demo" className="text-accent hover:underline">
+          open a different one
+        </Link>
       </p>
     </>
   );

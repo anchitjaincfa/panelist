@@ -399,6 +399,24 @@ export const INDEPENDENCE_KEYS = {
 /** `exit.activeClients.<payerId>` — how many active clients sit under that contract. */
 export const EXIT_ACTIVE_CLIENTS_PREFIX = 'exit.activeClients.';
 
+/**
+ * Is `key` a key the analyzer actually reads?
+ *
+ * INTEGRATION: `SetIndependenceInput` used to accept ANY string. The four shipped scenarios
+ * therefore set `own.rate90837Cents`, `own.fixedCostCentsPerMonth` and
+ * `platform.<name>.rate90837Cents`, none of which any reader looks at — every independence
+ * input in every demo was silently ignored, and it only looked right because the
+ * Medicare-derived default happened to equal the value the fixture meant to set. A key nobody
+ * reads is now a recorded rejection instead of a no-op that reads as a success.
+ */
+export function isIndependenceInputKey(key: string): boolean {
+  for (const k of Object.values(INDEPENDENCE_KEYS)) {
+    if (k === key) return true;
+  }
+  return key.startsWith(EXIT_ACTIVE_CLIENTS_PREFIX)
+    && key.length > EXIT_ACTIVE_CLIENTS_PREFIX.length;
+}
+
 export const EXIT_UNKNOWNS_NOTICE =
   'Whether a specific client keeps coverage after you leave a platform is not knowable from '
   + 'here. It depends on the plan, the contract and the client, and none of those are visible '

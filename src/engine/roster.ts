@@ -46,6 +46,7 @@ import { PAYERS, payer, payerLabel } from '../data/rulebook/payers';
 import { GROUP_IS_NOT_AUTOMATIC_LINKAGE, ROSTER_LOAD_LAG_DAYS } from '../data/rulebook/process';
 import { dateDisplay, dayCount, humanizeEnum, integer, iso, money, pluralize } from './format';
 import { cents, sumCents } from './money';
+import { amountAtRiskCents } from './revenue';
 
 /* ══════════════════════════════ small shared shapes ══════════════════════════════ */
 
@@ -932,19 +933,24 @@ export type ExposureFacts = {
   readonly deniedLabel: string;
   readonly deniedClaimCount: number;
   readonly deniedClaimCountLabel: string;
-  /** Charges on claims whose date of service is not covered by a knowable active segment. */
+  /**
+   * Billed-and-unpaid charges (the shared definition) on claims whose date of service is not
+   * covered by a knowable active segment and that have NOT already come back CO-B7.
+   */
   readonly atRiskCents: Cents;
   readonly atRiskLabel: string;
   readonly atRiskClaimCount: number;
   readonly atRiskClaimCountLabel: string;
+  /**
+   * How many claims sit outside a knowable active segment, whether or not the payer has
+   * refused any of them yet. A COUNT, deliberately not a money figure: an unadjudicated claim
+   * at an uncovered grain is a risk you can still act on, not a loss you have taken.
+   */
+  readonly uncoveredClaimCount: number;
+  readonly uncoveredClaimCountLabel: string;
   readonly explanation: string;
 };
 
-function claimCharges(c: ObservedClaim): Cents {
-  const parts: Cents[] = [];
-  for (const line of c.lines) parts.push(cents(line.chargeCents));
-  return sumCents(parts);
-}
 
 /**
  * The consequence of an unlinked clinician, in money. A claim's grain comes from the CLAIM's
@@ -957,6 +963,7 @@ export function exposureFacts(state: WorldState, groupId: string): ExposureFacts
   const atRisk: Cents[] = [];
   let deniedCount = 0;
   let atRiskCount = 0;
+  let uncoveredCount = 0;
   if (g !== undefined && g.tin !== null) {
     const tin: Tin = g.tin;
     for (const c of Object.values(state.observed.claims)) {
@@ -975,13 +982,20 @@ export function exposureFacts(state: WorldState, groupId: string): ExposureFacts
       const hasB7 = adj !== null
         && (adj.claimLevelCarcs.includes('CO-B7')
           || adj.lines.some((l) => l.carcs.includes('CO-B7')));
+      // INTEGRATION: both buckets are measured with THE shared definition
+      // (`engine/revenue.amountAtRiskCents`) rather than with total billed charges. Billing a
+      // claim in full does not put it at risk; the payer refusing to pay any of it does. The
+      // previous rule counted a fully PAID claim as at risk whenever no enrollment segment was
+      // visible, which is how this screen and the denial triage disagreed.
+      const unpaid = amountAtRiskCents(c);
       if (hasB7) {
-        denied.push(claimCharges(c));
-        deniedCount += 1;
+        denied.push(unpaid);
+        if (unpaid > 0) deniedCount += 1;
       } else if (!covered && c.lifecycle !== 'voided') {
-        atRisk.push(claimCharges(c));
-        atRiskCount += 1;
+        atRisk.push(unpaid);
+        if (unpaid > 0) atRiskCount += 1;
       }
+      if (!covered && c.lifecycle !== 'voided' && !hasB7) uncoveredCount += 1;
     }
   }
   const deniedCents = sumCents(denied);
@@ -995,6 +1009,8 @@ export function exposureFacts(state: WorldState, groupId: string): ExposureFacts
     atRiskLabel: money(atRiskCents),
     atRiskClaimCount: atRiskCount,
     atRiskClaimCountLabel: integer(atRiskCount),
+    uncoveredClaimCount: uncoveredCount,
+    uncoveredClaimCountLabel: integer(uncoveredCount),
     explanation:
       'A CO-B7 says the payer considered the provider ineligible on that date of service. It '
       + 'does not by itself prove an effective-date gap, a roster-load lag or a tax-ID '

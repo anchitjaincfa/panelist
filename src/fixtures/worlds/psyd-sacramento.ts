@@ -77,7 +77,7 @@ const payloads: readonly EventPayload[] = [
   // OLD tin and the OLD location; the new claim carries the new pair. Nothing about the
   // provider record changed in a way that would make this visible.
   { k: 'SetProviderField', providerId: PRV1, field: 'primaryTin', value: TIN2 },
-  { k: 'AddLocationToGroup', groupId: 'grp_1', locationId: LOC2 },
+  { k: 'SetProviderField', providerId: PRV1, field: 'primaryPracticeLocationId', value: LOC2 },
   {
     k: 'CreateClaim', claimId: 'clm_2',
     grain: grain(PRV1, 'mcr', PRD_MCR, TIN2, LOC2), dosIso: isoDate('2026-03-10'),
@@ -90,10 +90,11 @@ const payloads: readonly EventPayload[] = [
 
   { k: 'AdvanceClock', days: 45 },
 
-  { k: 'SetIndependenceInput', key: 'own.fixedCostCentsPerMonth', value: { t: 'cents', cents: 42000 } },
-  { k: 'SetIndependenceInput', key: 'own.rate90837Cents', value: { t: 'cents', cents: 16700 } },
-  { k: 'SetIndependenceInput', key: 'platform.alma.rate90837Cents', value: { t: 'cents', cents: 11000 } },
-  { k: 'SetIndependenceInput', key: 'platform.alma.monthlyFeeCents', value: { t: 'cents', cents: 7500 } },
+  { k: 'SetIndependenceInput', key: 'own.fixedCostPerMonth', value: { t: 'cents', cents: 42000 } },
+  { k: 'SetIndependenceInput', key: 'own.rate.90837', value: { t: 'cents', cents: 16700 } },
+  { k: 'SetIndependenceInput', key: 'platform.key', value: { t: 'text', s: 'alma' } },
+  { k: 'SetIndependenceInput', key: 'platform.rate.90837', value: { t: 'cents', cents: 11000 } },
+  { k: 'SetIndependenceInput', key: 'platform.monthlyFee', value: { t: 'cents', cents: 7500 } },
   { k: 'SetIndependenceHorizon', months: 24 },
 ];
 

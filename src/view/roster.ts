@@ -6,12 +6,10 @@
  * Group membership is NOT automatic linkage. For a non-delegated payer, adding a clinician to
  * the group still requires individual credentialing. Delegation is a first-class field.
  *
- * NOTE ON WHERE THE WORLD COMES FROM. `app/**` may not import `engine/**` (Boundary 2), and
- * `app/(app)/WorldProvider.tsx` is still a Foundation stub whose `useWorld()` returns a
- * `WorldSpec` rather than a `WorldState` (its own `TODO(f2)`). So the screen entry point below
- * takes a scenario id and folds the world through `fixtures/roster/world.ts`. When
- * WorldProvider starts handing out a real `WorldState`, `rosterWorkspaceFor(state)` is already
- * the function to call and the scenario wrapper can be deleted.
+ * INTEGRATION: the screen entry point is `rosterWorkspaceFor(state, scenarioId)` and the state
+ * comes from `useWorld()`. The scenario-id wrapper that folded `fixtures/roster/world.ts` on
+ * every render is gone, along with the `/roster/<scenarioId>` route it fed: the world you are
+ * looking at is chosen once, by the demo route, and every screen reads that one.
  */
 import type { WorldState } from '../core/world';
 import type {
@@ -26,7 +24,6 @@ import {
   delegationFacts, exposureFacts, groupFacts, memberFacts, payerProductsInPlay, primaryGroupId,
   proposalFacts, rosterSuggestions, rosterTiles, submissionFacts,
 } from '../engine/roster';
-import { firstScenarioWithGroup, rosterScenarioIds, rosterWorld } from '../fixtures/roster/world';
 
 /* ══════════════════════════════ frozen model shapes ══════════════════════════════ */
 
@@ -488,7 +485,6 @@ export function rosterScreen(state: WorldState): ScreenModel<RosterSubmissionsVi
 export type RosterWorkspace = {
   readonly header: PageHeader;
   readonly scenarioId: string;
-  readonly scenarioIds: readonly string[];
   readonly group: GroupView | null;
   readonly delegation: DelegationView;
   readonly submissions: RosterSubmissionsView;
@@ -508,7 +504,6 @@ export function rosterWorkspaceFor(state: WorldState, scenarioId: string): Roste
   return {
     header: HEADER,
     scenarioId,
-    scenarioIds: rosterScenarioIds(),
     group: groupId === null ? null : groupView(state, groupId),
     delegation: groupId === null
       ? { rows: [], table: EMPTY_TABLE, paths: allPathComparisons().map(pathModel),
@@ -533,21 +528,4 @@ export function rosterWorkspaceFor(state: WorldState, scenarioId: string): Roste
   };
 }
 
-/** Scenario entry point. See the note at the top of this file. */
-export function rosterWorkspaceForScenario(scenarioId: string): RosterWorkspace | null {
-  const state = rosterWorld(scenarioId);
-  if (state === null) return null;
-  return rosterWorkspaceFor(state, scenarioId);
-}
 
-/** The scenario the `/roster` route opens on: the first one that actually has a group. */
-export function defaultRosterScenarioId(): string {
-  const withGroup = firstScenarioWithGroup();
-  if (withGroup !== null) return withGroup;
-  const first = rosterScenarioIds()[0];
-  return first === undefined ? 'solo-lmft-tulsa' : first;
-}
-
-export function rosterScenarioIdList(): readonly string[] {
-  return rosterScenarioIds();
-}

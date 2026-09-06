@@ -1,5 +1,7 @@
 "use client";
 
+import { useMemo } from "react";
+
 /**
  * The recredentialing calendar, projected forward against the application timeline. A
  * certificate expiring mid-committee is a silent killer, so the collision is the point of the
@@ -19,10 +21,9 @@ import {
   StatTileGrid,
 } from "@/components/ui";
 import type { RecredentialEntryReport } from "@/fixtures/credentialing/report";
-import { credentialingDemoReport } from "@/view/credentialing";
+import { credentialingReportFor } from "@/view/credentialing";
+import { useWorld } from "../WorldProvider";
 import { CredentialingNav, DayCell, Prose } from "./ui";
-
-const report = credentialingDemoReport();
 
 const columns: readonly Column<RecredentialEntryReport>[] = [
   { id: "kind", header: "What", cell: (r) => r.kindLabel, engineValue: (r) => r.kind },
@@ -52,6 +53,9 @@ const columns: readonly Column<RecredentialEntryReport>[] = [
 ];
 
 export function RecredentialScreen() {
+  const { state } = useWorld();
+  const report = useMemo(() => credentialingReportFor(state), [state]);
+
   const collisions = report.recredential.filter((e) => e.collisionWarning !== null);
   const overdue = report.recredential.filter((e) => e.dueOn.known && e.dueOn.tone === "late");
   const soon = report.recredential.filter((e) => e.dueOn.known && e.dueOn.tone === "warn");
