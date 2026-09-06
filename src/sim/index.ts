@@ -9,6 +9,8 @@
  */
 import type { EpochDay } from '../core/brand';
 import type { AdvanceResult, HiddenWorld, SimIntent, SimInit, SimObservation } from './types';
+import type { DriveInput } from './internal/world/driver';
+import { driveDay, driveThrough } from './internal/world/driver';
 
 export type {
   AdvanceResult, HiddenWorld, SimIntent, SimInit, SimObservation, SimObservationKind,
@@ -61,10 +63,20 @@ export function intend(hidden: HiddenWorld, intent: SimIntent): HiddenWorld {
  */
 export function advance(hidden: HiddenWorld, day: EpochDay, seed: number): AdvanceResult {
   const c = carrier(hidden);
-  void seed;
+  // ── EXTENSION POINT (agent AS) — the ONLY call site wired into `sim/internal/**`.
+  // The driver is a pure function of (seed, scenarioId, startDay, pending, day): nothing is
+  // memoized and nothing mutates, so this is stable under replay and under any interleaving
+  // of `AdvanceClock`. `internal/**` is imported, never re-exported: no cause token, no truth
+  // type and no internal symbol crosses this module's public surface.
+  const input: DriveInput = {
+    seed,
+    scenarioId: c.scenarioId,
+    startDay: c.startDay,
+    pending: c.pending,
+  };
   return {
     hidden: seal({ ...c, day }),
-    observations: [],
+    observations: driveDay(input, day),
   };
 }
 
@@ -73,9 +85,11 @@ export function advance(hidden: HiddenWorld, day: EpochDay, seed: number): Advan
  * `observe` NEVER reveals a cause — only artifacts an operator could hold.
  */
 export function observe(hidden: HiddenWorld, day: EpochDay): readonly SimObservation[] {
-  void hidden;
-  void day;
-  return [];
+  const c = carrier(hidden);
+  return driveThrough(
+    { seed: c.seed, scenarioId: c.scenarioId, startDay: c.startDay, pending: c.pending },
+    day,
+  );
 }
 
 /** The day the hidden world currently stands on. */
