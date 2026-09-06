@@ -393,6 +393,11 @@ export function buildResults(): EvalResults {
   const winnable = ceilingWinnable(worlds, items);
   const ceiling = cluster((it) => winnable.has(it), ALL);
 
+  const unmodeledItems = items.filter((it) => it.truth === 'OTHER_UNMODELED');
+  const unmodeledNoDenial = unmodeledItems.filter((it) => it.noDenial).length;
+  const unmodeledJudged = unmodeledItems.length - unmodeledNoDenial;
+  const noDenialItems = items.filter((it) => it.noDenial).length;
+
   const metrics: readonly MetricJson[] = [
     metric(
       'M1',
@@ -409,7 +414,11 @@ export function buildResults(): EvalResults {
       'Confident when the cause was outside the vocabulary',
       'P(confidence at or above 70% | the true cause was OTHER_UNMODELED). When the real cause '
       + 'was something we never modelled, how often did the engine confidently assert one '
-      + 'anyway. These items are unwinnable by construction; the only good answer is to abstain.',
+      + 'anyway. These items are unwinnable by construction; the only good answer is to abstain. '
+      + `Read it with this caveat: ${String(unmodeledNoDenial)} of the `
+      + `${String(unmodeledItems.length)} items produced no denial at all, so the abstention `
+      + 'there is structural rather than a judgement the engine made. The engine was actually '
+      + `asked on the other ${String(unmodeledJudged)}.`,
       'items whose true cause is outside the vocabulary',
       unmodeled,
     ),
@@ -433,8 +442,10 @@ export function buildResults(): EvalResults {
     metric(
       'M4',
       'Abstention rate',
-      'Share of items where the engine declined to name a mechanism because what had been '
-      + 'observed did not separate the live hypotheses.',
+      'Share of items where no mechanism was named. '
+      + `${String(noDenialItems)} of them are worlds that produced no denial in 200 days, where `
+      + 'there is nothing to attribute and the harness records the abstention; the rest are the '
+      + 'engine declining because what had been observed did not separate the live hypotheses.',
       'denial-attribution items',
       abstain,
     ),
