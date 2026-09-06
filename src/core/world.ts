@@ -22,13 +22,13 @@
 import type { EpochDay, IsoDate } from './brand';
 import type { EnrollmentKey, EnrollmentSegment } from './grain';
 import type {
-  ApplicationId, ApplicationRoute, AssertionId, Carc, ClaimId, ClaimLineId, ContradictionId,
+  ApplicationId, AssertionId, Carc, ClaimId, ClaimLineId, ContradictionId,
   Cpt, DocumentId, EventId, EvidenceId, EvidenceRequestId, GroupId, HypothesisId,
   ImportMappingId, InvestigationId, LocationId, PayerId, ProductId, ProposalId, ProviderId,
   RosterSubmissionId, Tin, WorkItemId,
 } from './ids';
 import type {
-  AppealBasis, AssumptionValue, BannerKey, CaqhSection, DocumentKind, EventKind,
+  AppealBasis, ApplicationRoute, AssumptionValue, BannerKey, CaqhSection, DocumentKind, EventKind,
   EvidenceChannel, EvidenceQuestion, FrequencyCode, InvestigationResolution, LicenseType,
   Modifier, OperatorAssertion, PlaceOfService, ProposalDecision,
   ProposalOrigin, ProposedAction, ScenarioRankingDimension, SubjectRef, WriteOffReason,

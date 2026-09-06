@@ -75,24 +75,61 @@ const RULES = [
     re: /traceback|audit trail|AI-powered|guarantee|68,000/i,
     why: "Banned copy (SPEC 2, 7). Panelist ranks hypotheses; it does not trace, guarantee, or cite unverified figures.",
     scope: (r) => under(r, "src"),
+    codeOnly: true,
   },
   {
     id: "browser-globals",
-    re: /\b(?:location|window|localStorage|sessionStorage)\s*\./,
+    re: /\b(?:location|window|localStorage|sessionStorage)\s*\.\s*[A-Za-z_$][\w$]*/,
     why: "Only src/app/(app)/WorldProvider.tsx may touch the browser. Everything else uses useWorld() inside <ClientOnly>.",
     scope: (r) => under(r, "src") && r !== "src/app/(app)/WorldProvider.tsx",
+    codeOnly: true,
   },
 ];
+
+
+/**
+ * Blank out comment text so prose cannot trip a code rule. A doc comment explaining WHY a
+ * word is banned must not itself be a violation, and a sentence ending in "location." is not
+ * a browser global. Rules opt in with `codeOnly: true`.
+ */
+function stripComments(lines) {
+  let inBlock = false;
+  return lines.map((line) => {
+    let out = "";
+    let i = 0;
+    while (i < line.length) {
+      if (inBlock) {
+        const close = line.indexOf("*/", i);
+        if (close === -1) { i = line.length; } else { inBlock = false; i = close + 2; }
+        continue;
+      }
+      const lineC = line.indexOf("//", i);
+      const blockC = line.indexOf("/*", i);
+      if (blockC !== -1 && (lineC === -1 || blockC < lineC)) {
+        out += line.slice(i, blockC);
+        inBlock = true;
+        i = blockC + 2;
+        continue;
+      }
+      if (lineC !== -1) { out += line.slice(i, lineC); i = line.length; continue; }
+      out += line.slice(i);
+      i = line.length;
+    }
+    return out;
+  });
+}
 
 const violations = [];
 for (const file of walk(ROOT)) {
   const r = rel(file);
   const lines = fs.readFileSync(file, "utf8").split("\n");
+  const codeLines = stripComments(lines);
   for (const rule of RULES) {
     if (!rule.scope(r)) continue;
-    lines.forEach((line, i) => {
+    const target = rule.codeOnly ? codeLines : lines;
+    target.forEach((line, i) => {
       const m = rule.re.exec(line);
-      if (m) violations.push({ file: r, line: i + 1, rule, match: m[0], text: line.trim().slice(0, 120) });
+      if (m) violations.push({ file: r, line: i + 1, rule, match: m[0], text: (lines[i] ?? line).trim().slice(0, 120) });
     });
   }
 }

@@ -147,7 +147,7 @@ describe('hand-calculated numbers', () => {
       copay: c(e.copayCents),
       coinsuranceBp: b(e.coinsuranceBp),
     });
-    expect(r.deductibleAppliedCents).toBe(e.deductibleAppliedCents);
+    expect(r.deductibleApplied).toBe(e.deductibleApplied);
     expect(r.coinsBase).toBe(e.coinsBaseCents);
     expect(r.coinsuranceCents).toBe(e.coinsuranceCents);
     expect(r.patientRespCents).toBe(e.patientRespCents);

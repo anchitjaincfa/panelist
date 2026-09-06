@@ -9,8 +9,8 @@
  * `reject(code, detail)` for anything illegal; the reducer records it in `state.rejected`.
  * Use `chargeActions(state, channel)` for COSTLY events — do not invent a second budget rule.
  */
-import type { HandlerSlice } from '../step';
-import { NOT_IMPLEMENTED } from '../step';
+import type { HandlerSlice } from './kit';
+import { NOT_IMPLEMENTED } from './kit';
 
 export const independenceHandlers = {
   SetIndependenceInput: () => NOT_IMPLEMENTED,

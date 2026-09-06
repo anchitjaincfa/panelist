@@ -20,12 +20,14 @@ import type {
   Adjudication, ObservedApplication, ObservedClaim, ObservedRosterSubmission, RejectCode,
   RejectedEvent, StepResult, WorldState,
 } from '../core/world';
-import { ACTIONS_PER_DAY, channelActionCost } from '../data/rulebook/actions';
+import { ACTIONS_PER_DAY } from '../data/rulebook/actions';
 import { RULES_VERSION } from '../data/rulebook/index';
 import type { AdvanceResult, HiddenWorld, SimIntent, SimObservation } from '../sim/index';
 import { advance as simAdvance, createHidden, intend } from '../sim/index';
 import { fromIso } from './dates';
 
+import type { GenericHandler, HandlerSlice, StepCtx } from './handlers/kit';
+import { accept, chargeActions, reject } from './handlers/kit';
 import { credentialingHandlers } from './handlers/credentialing';
 import { enrollmentHandlers } from './handlers/enrollment';
 import { evalxHandlers } from './handlers/evalx';
@@ -38,58 +40,11 @@ import { simworldHandlers } from './handlers/simworld';
 
 /* ────────────────────────────── handler contract ────────────────────────────── */
 
-export type StepCtx = {
-  readonly seed: number;
-  readonly today: EpochDay;
-  readonly eventId: EventId;
-};
-
-export type Handler<K extends EventKind> = (
-  state: WorldState,
-  ev: EventOf<K>,
-  ctx: StepCtx,
-) => StepResult;
-
-/** A domain module's slice of the dispatch table. */
-export type HandlerSlice<K extends EventKind> = { readonly [P in K]: Handler<P> };
-
-type GenericHandler = (state: WorldState, ev: PanelistEvent, ctx: StepCtx) => StepResult;
-
-export function accept(state: WorldState): StepResult {
-  return { ok: true, state };
-}
-
-export function reject(code: RejectCode, detail: string): StepResult {
-  return { ok: false, code, detail };
-}
-
-/** The stub every unimplemented handler returns. */
-export const NOT_IMPLEMENTED: StepResult = {
-  ok: false,
-  code: 'ILLEGAL_TRANSITION',
-  detail: 'not implemented',
-};
-
-/**
- * Charge the action budget for a costly event. Shared so nine agents do not write nine
- * budget rules. NO REFUND on an unanswered request (CONTRACT §5.12).
- */
-export function chargeActions(state: WorldState, channel: string): StepResult {
-  const cost = channelActionCost(channel);
-  if (cost === 0) return accept(state);
-  const used = state.budget.actionsUsedToday + cost;
-  if (used > state.budget.actionsPerDay) {
-    return reject('OUT_OF_BUDGET', `${channel} costs ${String(cost)} action(s); today's budget is spent`);
-  }
-  return accept({
-    ...state,
-    budget: {
-      ...state.budget,
-      actionsUsedToday: used,
-      actionsUsedTotal: state.budget.actionsUsedTotal + cost,
-    },
-  });
-}
+// The handler toolkit lives in ./handlers/kit so that handler modules never import a value
+// back from this file — that would be a genuine runtime cycle, which the boundaries check
+// rejects. Re-exported here so existing import sites keep working.
+export type { StepCtx, Handler, HandlerSlice, GenericHandler } from './handlers/kit';
+export { accept, reject, NOT_IMPLEMENTED, chargeActions } from './handlers/kit';
 
 /* ────────────────────────────── SYSTEM / CLOCK handlers ──────────────────────────────
  * Implemented HERE rather than in a domain module: they are Foundation-owned and frozen,

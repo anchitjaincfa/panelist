@@ -9,7 +9,7 @@
  * `reject(code, detail)` for anything illegal; the reducer records it in `state.rejected`.
  * Use `chargeActions(state, channel)` for COSTLY events — do not invent a second budget rule.
  */
-import type { HandlerSlice } from '../step';
+import type { HandlerSlice } from './kit';
 
 export const evalxHandlers = {
 
