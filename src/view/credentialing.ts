@@ -137,7 +137,7 @@ export type FollowUpView = {
  * (Boundary 2), so the four screens call this.
  *
  * INTEGRATION: this replaced `credentialingDemoReport()`, which folded A1's private fixture
- * (`fixtures/credentialing/world.ts`, now deleted) on every call. That fixture existed only
+ * (`test/credentialing/fixtureWorld.ts`, now test-only) on every call. That fixture existed only
  * because A3's and A5's handlers were stubs when A1 built; they have landed, so the shipped
  * scenarios produce the same report from real events.
  */

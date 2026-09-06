@@ -1,5 +1,5 @@
 /**
- * THE 22 CROSS-CHECK INVARIANTS — the primary seam detector.
+ * THE 24 CROSS-CHECK INVARIANTS — the primary seam detector.
  *
  * Two prior builds went green with every agent's own tests passing and still produced wrong
  * numbers, because SEAM BUGS ARE VALUE-LEVEL, NOT TYPE-LEVEL. A unit test written by the agent
@@ -15,6 +15,11 @@
  *   - Do not delete an invariant. If one is genuinely wrong, stop and report it.
  *
  * Acceptance criterion 9 requires all of these passing on main.
+ *
+ * INTEGRATION. I1-I7, I12, I19 and I22 were still `it.todo` when the second integration pass
+ * opened: nine todos and thirteen assertions, against a criterion that asks for eighteen
+ * PASSING. I23 and I24 are new and are APPENDED — the existing numbering is never shifted,
+ * because A1 was briefed against it and a renumbered invariant is an invariant nobody can cite.
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -32,7 +37,15 @@ import {
   amountAtRiskCents, appealDeadline, checkConfirmation, claimEnrollmentJoin, evidenceByIds,
   investigationReport, timelyFilingDeadline, totalAtRiskCents, triageAll, workQueue,
 } from '../engine/enrollment';
-import { BREAKEVEN_ROUNDING, ceilDiv, sumCents } from '../engine/money';
+import {
+  BREAKEVEN_ROUNDING, ceilDiv, DAYS_IN_AR_ROUNDING, roundDiv, sumCents,
+} from '../engine/money';
+import { arBuckets, amountAtRiskCents as revenueAmountAtRisk, firstPositiveDayByGrain } from '../engine/revenue';
+import { firstDollarDay } from '../engine/credentialing';
+import { exposureFacts } from '../engine/roster';
+import { ownRateAgreesWithLedger } from '../view/independence';
+import { channelActionCost } from '../data/rulebook/actions';
+import { grainKey, overlaps, segmentKey } from '../core/grain';
 import { step, world } from '../engine/step';
 import type { EventPayload } from '../fixtures/worlds/build';
 import { SCENARIOS } from '../fixtures/worlds/index';
@@ -64,40 +77,152 @@ describe('I1-I5 · money and the enrollment grain', () => {
   //   line.paidCents + line.patientRespCents === line.allowedCents
   // exactly, with no tolerance. The plan payment is the RESIDUAL; computing it independently
   // as rate(allowed, 8000) leaks a penny on roughly half of all lines.
-  it.todo('I1 · planPaid + patientResp === allowed on every adjudicated line');
+  it('I1 · planPaid + patientResp === allowed on every adjudicated line', () => {
+    let lines = 0;
+    for (const w of [...scenarioWorlds(), ...A2_WORLDS]) {
+      for (const claim of Object.values(w.observed.claims)) {
+        const adj = claim.adjudication;
+        if (adj === null) continue;
+        for (const l of adj.lines) {
+          lines += 1;
+          // NO TOLERANCE. The plan payment is the RESIDUAL; computing it independently as
+          // rate(allowed, 8000) leaks a penny on roughly half of all lines.
+          expect(l.paidCents + l.patientRespCents).toBe(l.allowedCents);
+          expect(l.deductibleCents + l.copayCents + l.coinsuranceCents)
+            .toBe(l.patientRespCents);
+        }
+      }
+    }
+    expect(lines, 'no adjudicated line to check - the invariant would be vacuous')
+      .toBeGreaterThan(0);
+  });
 
   // ASSERT: walk the whole WorldState tree; every `number` satisfies Number.isInteger(v) and
   //   !Object.is(v, -0). Do NOT grep the golden JSON for NaN/Infinity/-0 — JSON.stringify
   //   emits null/0 for those, so that check can never fire.
-  it.todo('I2 · every number in state is a finite integer and never -0');
+  it('I2 · every number in state is a finite integer and never -0', () => {
+    // Do NOT grep the golden JSON for NaN/Infinity/-0: `JSON.stringify` emits `null` for the
+    // first two and `0` for the third, so that check can never fire. This walks the tree.
+    const offenders: string[] = [];
+    const walk = (v: unknown, path: string): void => {
+      if (typeof v === 'number') {
+        if (!Number.isFinite(v)) offenders.push(`${path} = ${String(v)}`);
+        else if (!Number.isInteger(v)) offenders.push(`${path} = ${String(v)} (not an integer)`);
+        else if (Object.is(v, -0)) offenders.push(`${path} = -0`);
+        return;
+      }
+      if (Array.isArray(v)) {
+        v.forEach((item, i) => { walk(item, `${path}[${String(i)}]`); });
+        return;
+      }
+      if (v !== null && typeof v === 'object') {
+        for (const [k, item] of Object.entries(v as Record<string, unknown>)) {
+          walk(item, `${path}.${k}`);
+        }
+      }
+    };
+    for (const w of [...scenarioWorlds(), ...A2_WORLDS]) {
+      walk(w, w.meta.scenarioId);
+    }
+    expect(offenders).toEqual([]);
+  });
 
   // ASSERT: for every claim c in every scenario, c.dosDay <= state.meta.today.
   // A claim dated after today means the clock and the claim generator disagree.
-  it.todo('I3 · no claim is dated after today');
+  it('I3 · no claim is dated after today', () => {
+    let claims = 0;
+    for (const w of [...scenarioWorlds(), ...A2_WORLDS]) {
+      for (const c of Object.values(w.observed.claims)) {
+        claims += 1;
+        // A claim dated after today means the clock and the claim generator disagree.
+        expect(c.dosDay, `${c.id} in ${w.meta.scenarioId}`).toBeLessThanOrEqual(w.meta.today);
+        if (c.submittedOn !== null) {
+          expect(c.submittedOn).toBeGreaterThanOrEqual(c.dosDay);
+          expect(c.submittedOn).toBeLessThanOrEqual(w.meta.today);
+        }
+        if (c.adjudication !== null) {
+          expect(c.adjudication.receivedOn).toBeLessThanOrEqual(w.meta.today);
+        }
+      }
+    }
+    expect(claims).toBeGreaterThan(0);
+  });
 
   // ASSERT: for every EnrollmentSegment s with s.effectiveToExclusive !== null,
   //   s.effectiveToExclusive > s.effectiveFrom.
   // A payer term date T is stored as T + 1. A segment that ends before it starts means somebody
   // stored the inclusive date directly, which is the one-day CO-B7 error in every scenario.
-  it.todo('I4 · every closed enrollment segment is a non-empty half-open interval');
+  it('I4 · every closed enrollment segment is a non-empty half-open interval', () => {
+    for (const w of [...scenarioWorlds(), ...A2_WORLDS]) {
+      for (const seg of w.observed.enrollmentSegments) {
+        // A payer term date T is stored as T + 1. A segment that ends before it starts means
+        // somebody stored the inclusive date directly, which is a one-day CO-B7 error.
+        if (seg.effectiveToExclusive !== null) {
+          expect(seg.effectiveToExclusive).toBeGreaterThan(seg.effectiveFrom);
+        }
+        expect(Number.isInteger(seg.effectiveFrom)).toBe(true);
+        expect(Number.isInteger(seg.knownFrom)).toBe(true);
+      }
+    }
+  });
 
   // ASSERT: for every pair (a, b) of segments with grainEquals(a.key, b.key) and a !== b,
   //   overlaps(a, b) === false.
   // Two simultaneous truths at one grain is not a state the world can be in.
-  it.todo('I5 · no two segments of the same 5-tuple overlap in time');
+  it('I5 · no two segments of the same 5-tuple overlap in time', () => {
+    for (const w of [...scenarioWorlds(), ...A2_WORLDS]) {
+      const segs = w.observed.enrollmentSegments;
+      for (let i = 0; i < segs.length; i += 1) {
+        for (let j = i + 1; j < segs.length; j += 1) {
+          const a = segs[i];
+          const b = segs[j];
+          if (a === undefined || b === undefined) continue;
+          if (!grainEquals(a.key, b.key)) continue;
+          // Two simultaneous truths at one grain is not a state the world can be in.
+          expect(overlaps(a, b), `${segmentKey(a)} overlaps ${segmentKey(b)}`).toBe(false);
+        }
+      }
+    }
+  });
 });
 
 describe('I6-I11 · evidence semantics', () => {
   // ASSERT: for every Evidence e,
   //   state.meta.startDay <= e.observedOn <= state.meta.today.
   // Evidence the operator has not been able to see yet must not be in `observed`.
-  it.todo('I6 · every piece of evidence was observable on or before today');
+  it('I6 · every piece of evidence was observable on or before today', () => {
+    let seen = 0;
+    for (const w of [...scenarioWorlds(), ...A2_WORLDS]) {
+      for (const e of w.observed.evidence) {
+        seen += 1;
+        // Evidence the operator has not been able to see yet must not be in `observed`.
+        expect(e.observedOn, `${e.id} in ${w.meta.scenarioId}`).toBeLessThanOrEqual(w.meta.today);
+        expect(e.observedOn).toBeGreaterThanOrEqual(w.meta.startDay);
+        expect(e.ord[0]).toBe(e.observedOn);
+        expect(e.ord[2]).toBe(e.id);
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
 
   // ASSERT: for every documentary Evidence e with e.issuedOn !== null,
   //   fromIso(e.issuedOn) <= e.observedOn.
   // issuedOn MAY precede observedOn — that lag IS the roster-load story. The reverse is a bug:
   // it would mean the operator held a document before the payer wrote it.
-  it.todo('I7 · issuedOn never falls after observedOn');
+  it('I7 · issuedOn never falls after observedOn', () => {
+    let dated = 0;
+    for (const w of [...scenarioWorlds(), ...A2_WORLDS]) {
+      for (const e of w.observed.evidence) {
+        if (e.issuedOn === null) continue;
+        dated += 1;
+        // issuedOn MAY precede observedOn - that lag IS the roster-load story. The reverse
+        // would mean the operator held a document before the payer wrote it.
+        expect(fromIso(e.issuedOn), `${e.id} in ${w.meta.scenarioId}`)
+          .toBeLessThanOrEqual(e.observedOn);
+      }
+    }
+    expect(dated).toBeGreaterThan(0);
+  });
 
   // ASSERT: take a scenario with an adjudicated claim. Apply SetProviderField(primaryTin) to
   //   change the provider's CURRENT tin. Re-run the enrollment join for that claim. The joined
@@ -322,7 +447,25 @@ describe('I12-I15 · budget and aggregation', () => {
   // ASSERT: for every scenario, budget.actionsUsedToday <= budget.actionsPerDay at every step,
   //   and budget.actionsUsedTotal === the sum of channelActionCost over every accepted costly
   //   event in the replay.
-  it.todo('I12 · the action budget is never exceeded and the total matches the replay');
+  it('I12 · the action budget is never exceeded and the total matches the replay', () => {
+    for (const sc of SCENARIOS) {
+      // Step one event at a time so the bound is checked at EVERY intermediate state, not
+      // only at the end - a handler that overspends and then refunds would pass otherwise.
+      let state = world(sc.seed, [], sc.scenarioId);
+      let expectedTotal = 0;
+      for (const e of sc.events) {
+        const before = state;
+        state = step(state, e);
+        expect(state.budget.actionsUsedToday).toBeLessThanOrEqual(state.budget.actionsPerDay);
+        expect(state.budget.actionsUsedToday).toBeGreaterThanOrEqual(0);
+        if (e.k === 'RequestEvidence') {
+          const accepted = state.rejected.length === before.rejected.length;
+          if (accepted) expectedTotal += channelActionCost(e.channel);
+        }
+      }
+      expect(state.budget.actionsUsedTotal).toBe(expectedTotal);
+    }
+  });
 
   // ASSERT: take a world, place an evidence request, cancel it. budget.actionsUsedTotal is
   //   UNCHANGED by the cancellation.
@@ -518,7 +661,30 @@ describe('I16-I19 · deadlines and rounding direction', () => {
 
   // ASSERT: daysInAr === divRound(endingArCents * days, chargesCents), on integers.
   //   Never Math.round(a / b) on floats. DAYS_IN_AR_ROUNDING === 'round'.
-  it.todo('I19 · days in AR rounds to nearest on an integer ratio');
+  it('I19 · days in AR rounds to nearest on an integer ratio', () => {
+    // Direction is DECLARED, not inferred: "how many were there" rounds to nearest, while
+    // "how many do I need" (break-even sessions) rounds up.
+    expect(DAYS_IN_AR_ROUNDING).toBe('round');
+    expect(BREAKEVEN_ROUNDING).toBe('ceil');
+
+    // Half away from zero on integer rationals, never Math.round on a float. Math.round is
+    // half-UP for negatives - Math.round(-1.5) is -1 - which is the bug this replaces.
+    expect(roundDiv(5, 2)).toBe(3);
+    expect(roundDiv(-5, 2)).toBe(-3);
+    expect(roundDiv(3, 2)).toBe(2);
+    expect(roundDiv(-3, 2)).toBe(-2);
+    expect(Object.is(roundDiv(-1, 3), -0)).toBe(false);
+    expect(ceilDiv(5, 2)).toBe(3);
+    expect(ceilDiv(4, 2)).toBe(2);
+
+    // And the shipped number is an integer at every grain in every scenario.
+    for (const w of scenarioWorlds()) {
+      for (const b of arBuckets(w)) {
+        expect(Number.isInteger(b.balanceCents)).toBe(true);
+        expect(Object.is(b.balanceCents, -0)).toBe(false);
+      }
+    }
+  });
 });
 
 describe('I20-I22 · coding and the headline', () => {
@@ -571,5 +737,94 @@ describe('I20-I22 · coding and the headline', () => {
   // Without this the headline sentence and the ledger can disagree on the same screen, and
   // both look right. The own rate is a USER-OWNED ASSUMPTION with a Medicare-derived default,
   // rendered with the assumption marker.
-  it.todo('I22 · the break-even own rate is the same number the ledger calls contracted allowed');
+  it('I22 · the break-even own rate is the same number the ledger calls contracted allowed', () => {
+    // Compared as the RENDERED string, because that is what a reader sees on two adjacent
+    // screens. `null` means A3's fee schedule has no 90837 row in that world at all, which is
+    // an honest absence rather than a disagreement.
+    let compared = 0;
+    for (const w of scenarioWorlds()) {
+      const agrees = ownRateAgreesWithLedger(w);
+      if (agrees === null) continue;
+      compared += 1;
+      expect(agrees, `${w.meta.scenarioId}: break-even own rate differs from the ledger's allowed`)
+        .toBe(true);
+    }
+    expect(compared, 'no scenario put both numbers on the table - the invariant would be vacuous')
+      .toBeGreaterThan(0);
+  });
+});
+
+/**
+ * I23 and I24 are APPENDED, never inserted. A1 was briefed against the numbering above and a
+ * renumbered invariant is an invariant nobody can cite in a review.
+ */
+describe('I23-I24 · the seams the second integration pass closed', () => {
+  // ASSERT (A1 x A3): the first day A3's cash projection can turn positive at a grain is the
+  //   day A1's `firstDollarDay` returns for that grain. A3 CALLS A1's function rather than
+  //   recomputing the composition (submission -> committee -> effective -> ROSTER LOAD ->
+  //   first claim -> payment lag). Before integration A3 read the enrollment segment's
+  //   effective date instead, which is the day COVERAGE starts and not the day money lands —
+  //   and the two numbers sat on adjacent screens.
+  it('I23 · A3 first positive cash day === A1 firstDollarDay at the same grain', () => {
+    let compared = 0;
+    for (const w of scenarioWorlds()) {
+      const byGrain = new Map<string, number | null>();
+      for (const g of firstPositiveDayByGrain(w)) byGrain.set(g.grainKeyString, g.onDay);
+      for (const app of Object.values(w.observed.applications)) {
+        const projected = firstDollarDay(w, app.grain);
+        if (projected === null) continue;
+        const key = grainKey(app.grain);
+        if (!byGrain.has(key)) continue;
+        const cash = byGrain.get(key) ?? null;
+        if (cash === null) continue;
+        compared += 1;
+        expect(
+          cash,
+          `${w.meta.scenarioId} ${key}: A3 says cash on ${String(cash)}, A1 says ${String(projected)}`
+        ).toBe(projected);
+      }
+    }
+    expect(compared, 'no grain carried both numbers - the invariant would be vacuous')
+      .toBeGreaterThan(0);
+  });
+
+  // ASSERT (A2 x A3 x A6): there is exactly ONE definition of "amount at risk", it lives in
+  //   `engine/revenue.amountAtRiskCents`, and A2's triage total and A6's roster-health total
+  //   are both built from it. Three domains had three definitions and two of them could land
+  //   on the same screen: A2's billed-and-unpaid, A3's allowed-minus-paid, and A6's
+  //   not-covered-and-not-already-denied, which counted a fully PAID claim as at risk whenever
+  //   no enrollment segment happened to be visible.
+  it('I24 · one definition of amount at risk, used by enrollment and by roster alike', () => {
+    let checked = 0;
+    for (const w of [...scenarioWorlds(), ...A2_WORLDS]) {
+      // A2's per-claim figure IS A3's function, claim for claim.
+      for (const t of triageAll(w)) {
+        const claim = w.observed.claims[t.claimId];
+        if (claim === undefined) continue;
+        checked += 1;
+        expect(t.amountAtRiskCents).toBe(revenueAmountAtRisk(claim));
+        expect(amountAtRiskCents(claim)).toBe(revenueAmountAtRisk(claim));
+      }
+      // A6's roster figure can never exceed the world total, and a world where NOTHING is at
+      // risk must not show a roster with money on it.
+      const total = totalAtRiskCents(w);
+      for (const g of Object.values(w.observed.groups)) {
+        const facts = exposureFacts(w, g.id);
+        // A6's exposure is built from A3's function, so it can never exceed the world total
+        // and it can never be non-zero in a world where nothing has been refused.
+        expect(facts.atRiskCents).toBeLessThanOrEqual(total);
+        expect(facts.deniedCents).toBeLessThanOrEqual(total);
+        expect(Number.isInteger(facts.atRiskCents)).toBe(true);
+        if (total === 0) expect(facts.atRiskCents).toBe(0);
+      }
+      // A fully PAID claim is never at risk, whatever any other surface believes about it.
+      for (const c of Object.values(w.observed.claims)) {
+        const adj = c.adjudication;
+        if (adj === null) continue;
+        const everyLinePaid = adj.lines.length > 0 && adj.lines.every((l) => l.paidCents > 0);
+        if (everyLinePaid) expect(revenueAmountAtRisk(c)).toBe(0);
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
 });

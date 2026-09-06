@@ -23,7 +23,7 @@ import {
 import { ROSTER_LOAD_LAG_DAYS } from '@/data/rulebook/process';
 import { PAYERS } from '@/data/rulebook/payers';
 import { PAYER_IDS } from '@/core/ids';
-import { credentialingFixtureWorld } from '@/fixtures/credentialing/world';
+import { credentialingFixtureWorld } from './fixtureWorld';
 
 const world = credentialingFixtureWorld();
 const report = credentialingReport(world);

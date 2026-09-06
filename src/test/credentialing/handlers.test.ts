@@ -11,7 +11,7 @@ import type { EventPayload } from '@/fixtures/worlds/build';
 import { withEventIds } from '@/fixtures/worlds/build';
 import type { WorldState } from '@/core/world';
 import type { RejectCode } from '@/core/world';
-import { credentialingFixtureWorld } from '@/fixtures/credentialing/world';
+import { credentialingFixtureWorld } from './fixtureWorld';
 import { step } from '@/engine/step';
 import { ACTIONS_PER_DAY } from '@/data/rulebook/actions';
 

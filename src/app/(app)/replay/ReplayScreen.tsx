@@ -141,12 +141,21 @@ function parseSpec(text: string): Parsed {
 }
 
 export function ReplayScreen() {
-  const { spec, status } = useWorld();
+  const { state, spec, status } = useWorld();
   const [draft, setDraft] = useState("");
   const [parsed, setParsed] = useState<Parsed | null>(null);
 
   const liveEvents = useMemo(() => asEvents(spec.events), [spec.events]);
-  const live = useMemo(() => replayHistoryFor(liveEvents, []), [liveEvents]);
+  // The rejections come from the folded world, not from an empty list. An action the reducer
+  // refused is still part of the replay, and hiding it is how a dropped event stays invisible.
+  const rejections = useMemo(
+    () => state.rejected.map((r) => ({ eventId: r.eventId, code: r.code, detail: r.detail })),
+    [state.rejected]
+  );
+  const live = useMemo(
+    () => replayHistoryFor(liveEvents, rejections),
+    [liveEvents, rejections]
+  );
 
   const imported = parsed !== null && parsed.ok ? parsed.spec : null;
   const importedView = useMemo(

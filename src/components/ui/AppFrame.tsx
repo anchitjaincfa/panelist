@@ -9,13 +9,12 @@ import { cn } from "./tokens";
 /**
  * The persistent chrome: a left navigation rail and a top bar.
  *
- * The top bar carries a slot for the clock control. Foundation leaves it empty
- * on purpose - the clock owns world state and belongs to the agent that owns
- * the world, not to the shell.
+ * The top bar carries a slot for the clock control. The shell does not own world
+ * state, so the slot is filled by `app/(app)/layout.tsx` with `<ClockSlot />`.
  */
 export interface AppFrameProps {
   readonly children: ReactNode;
-  /** TODO(f2): the AdvanceClock control mounts here. */
+  /** The AdvanceClock control. Mounted by `app/(app)/layout.tsx`. */
   readonly clockSlot?: ReactNode | undefined;
   readonly banner?: ReactNode | undefined;
 }
