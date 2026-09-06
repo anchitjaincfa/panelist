@@ -14,7 +14,9 @@
     "boundaries": "madge --circular --extensions ts,tsx src && node ci/boundaries.mjs",
     "greps": "node ci/greps.mjs",
     "tripwire": "node ci/tripwire.mjs",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "eval": "vitest run --config vitest.eval.config.ts",
+    "evalseal": "node ci/evalseal.mjs"
   },
   "dependencies": {
     "next": "16.3.4",
