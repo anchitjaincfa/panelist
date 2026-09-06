@@ -46,7 +46,7 @@
     {
       "id": "M2",
       "label": "Confident when the cause was outside the vocabulary",
-      "definition": "P(confidence at or above 70% | the true cause was OTHER_UNMODELED). When the real cause was something we never modelled, how often did the engine confidently assert one anyway. These items are unwinnable by construction; the only good answer is to abstain.",
+      "definition": "P(confidence at or above 70% | the true cause was OTHER_UNMODELED). When the real cause was something we never modelled, how often did the engine confidently assert one anyway. These items are unwinnable by construction; the only good answer is to abstain. Read it with this caveat: 11 of the 21 items produced no denial at all, so the abstention there is structural rather than a judgement the engine made. The engine was actually asked on the other 10.",
       "valueBp": 0,
       "valueText": "0.0%",
       "valuePercent": 0,
@@ -97,7 +97,7 @@
     {
       "id": "M4",
       "label": "Abstention rate",
-      "definition": "Share of items where the engine declined to name a mechanism because what had been observed did not separate the live hypotheses.",
+      "definition": "Share of items where no mechanism was named. 12 of them are worlds that produced no denial in 200 days, where there is nothing to attribute and the harness records the abstention; the rest are the engine declining because what had been observed did not separate the live hypotheses.",
       "valueBp": 1348,
       "valueText": "13.5%",
       "valuePercent": 13,
