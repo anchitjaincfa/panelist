@@ -310,7 +310,10 @@ const handleAdvanceClock: Handler<'AdvanceClock'> = (state, ev) => {
   let s = state;
   let h = seedIntents(hiddenFor(state), state);
   // Replay the hidden world up to the current day before advancing further.
-  for (let d = state.meta.startDay; d < state.meta.today; d += 1) {
+  // `d` is a PLAIN number here: `EpochDay` is branded, so `d += 1` would not type-check.
+  const from: number = state.meta.startDay;
+  const to: number = state.meta.today;
+  for (let d = from; d < to; d += 1) {
     h = simAdvance(h, epochDay(d + 1), state.meta.seed).hidden;
   }
   for (let i = 0; i < days; i += 1) {

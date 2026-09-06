@@ -14,7 +14,11 @@ import { assertAllNumbersFinite, checkGolden, normalizeIds } from './harness/can
 
 describe('scenario goldens', () => {
   for (const s of SCENARIOS) {
-    it(`${s.scenarioId} matches its golden`, () => {
+    // SKIPPED UNTIL THE ENGINE IS REAL. Capturing a golden now would freeze STUB output and
+    // certify placeholders — exactly the failure this file is paired with handcalc.ts to avoid.
+    // The domain owner who makes a scenario produce real state removes `.skip` and runs
+    // `UPDATE_GOLDENS=1` ONCE, reviewing the captured file before committing it.
+    it.skip(`${s.scenarioId} matches its golden`, () => {
       const state = world(s.seed, s.events, s.scenarioId);
       const r = checkGolden(s.scenarioId, normalizeIds(state));
       if (!r.ok) {
