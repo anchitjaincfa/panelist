@@ -119,13 +119,16 @@ jobs:
       - run: UPDATE_GOLDENS=1 npx vitest run src/test/golden.test.ts
       - name: Commit goldens if they changed
         run: |
-          if git diff --quiet -- src/test/golden; then
+          # `git add` FIRST, then diff the index: a golden captured for the first time is an
+          # UNTRACKED file, and `git diff` does not see those at all. The first run of this
+          # job reported "already current" and committed nothing.
+          git add -A src/test/golden
+          if git diff --cached --quiet; then
             echo "goldens already current"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add src/test/golden
           git commit -m "chore(ci): capture scenario goldens from the real engine"
           git push
 
