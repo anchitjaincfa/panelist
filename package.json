@@ -1,12 +1,20 @@
 {
-  "name": "app",
+  "name": "panelist",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "typecheck": "next typegen && tsc --noEmit",
+    "lint": "eslint .",
+    "boundaries": "madge --circular --extensions ts,tsx src && node ci/boundaries.mjs",
+    "greps": "node ci/greps.mjs",
+    "tripwire": "node ci/tripwire.mjs",
+    "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
     "next": "16.3.4",
@@ -14,13 +22,18 @@
     "react-dom": "19.2.8"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4",
-    "@types/node": "^20",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
-    "eslint": "^9",
+    "@playwright/test": "1.63.0",
+    "@tailwindcss/postcss": "4.3.3",
+    "@types/node": "22.18.11",
+    "@types/react": "19.2.7",
+    "@types/react-dom": "19.2.5",
+    "eslint": "9.39.5",
     "eslint-config-next": "16.3.4",
-    "tailwindcss": "^4",
-    "typescript": "^5"
+    "eslint-import-resolver-typescript": "4.4.5",
+    "eslint-plugin-import": "2.32.0",
+    "madge": "8.0.0",
+    "tailwindcss": "4.3.3",
+    "typescript": "5.9.3",
+    "vitest": "5.0.0"
   }
 }
