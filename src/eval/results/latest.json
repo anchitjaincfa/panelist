@@ -12556,7 +12556,8 @@
     "This measures whether the reasoning is sound GIVEN the evidence a real operator would have, in a simulated world we wrote. It does not measure whether that world resembles any real payer’s behaviour.",
     "The simulator source is in this repository, under src/sim/. A reader who wants to judge how fair the world is can read the generator rather than take our word for it.",
     "The corpus is 300 worlds from one generator with one scenario shape. It is a unit test of reasoning discipline, not a market study.",
-    "Nothing here is validated against real claims data. No real payer, practice, clinician or claim appears anywhere in it."
+    "Nothing here is validated against real claims data. No real payer, practice, clinician or claim appears anywhere in it.",
+    "Two of the ten hidden causes — a reversed NPI and a wrong tax ID or service location — emit nothing in this generator that could separate them from the other cause in their collision family: the enrollment record the operator can see is identical either way. Those items are counted, they are lost, and the ceiling number is where that shows up. It is a limit of the simulated world, not a defence of the score."
   ],
   "history": {
     "targetsSha": "345f3dc27b2265f4b9808403cf1f12299dff2aab",
