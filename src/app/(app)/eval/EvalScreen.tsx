@@ -333,6 +333,13 @@ export function EvalScreen() {
       engineValue: r.corpus.noDenialWorlds,
     },
     {
+      key: "twins",
+      label: "Observation groups",
+      value: `${r.corpus.twinGroups} groups, ${r.corpus.twinGroupsWithMultipleTruths} of them holding two or more different truths`,
+      note: "Worlds whose observed evidence hashes identically once evidence ids are excluded. The Vitest suite asserts the second number is at least eight BEFORE it asserts the engine answers identically inside each group.",
+      engineValue: r.corpus.twinGroups,
+    },
+    {
       key: "bootstrap",
       label: "Bootstrap",
       value: `${r.corpus.bootstrapResamples} resamples, seed ${r.corpus.bootstrapSeed}`,

@@ -130,6 +130,9 @@ export type CorpusJson = {
   readonly noDenialWorlds: number;
   readonly conjunctiveWorlds: number;
   readonly unwinnableItems: number;
+  /** Observation groups: worlds whose evidence hashes identically, ids excluded. */
+  readonly twinGroups: number;
+  readonly twinGroupsWithMultipleTruths: number;
   readonly bootstrapSeed: number;
   readonly bootstrapResamples: number;
 };

@@ -630,6 +630,19 @@ export function buildResults(): EvalResults {
   const abstentions = rowsFor(abstainItems, SAMPLE_CAP);
   const wins = rowsFor(winItems, SAMPLE_CAP);
 
+  // The twin-world grouping, reported here and ASSERTED in src/test/eval/twin.test.ts, where
+  // the count of groups holding two or more different truths is checked BEFORE the reasoner is
+  // asserted to answer identically inside each one.
+  const truthsByHash = new Map<string, Set<string>>();
+  for (const w of worlds) {
+    const h = observationHash(w.evidence);
+    const set = truthsByHash.get(h) ?? new Set<string>();
+    set.add(`${w.rootCause}+${String(w.secondaryCause)}`);
+    truthsByHash.set(h, set);
+  }
+  let twinMulti = 0;
+  for (const [, set] of truthsByHash) if (set.size >= 2) twinMulti += 1;
+
   const noDenialWorlds = items.filter((it) => it.noDenial).length;
   const conjunctiveWorlds = worlds.filter((w) => w.secondaryCause !== null).length;
   const unwinnableItems = items.filter((it) => it.unwinnable).length;
@@ -648,6 +661,8 @@ export function buildResults(): EvalResults {
       noDenialWorlds,
       conjunctiveWorlds,
       unwinnableItems,
+      twinGroups: truthsByHash.size,
+      twinGroupsWithMultipleTruths: twinMulti,
       bootstrapSeed: BOOTSTRAP_SEED,
       bootstrapResamples: BOOTSTRAP_RESAMPLES,
     },
