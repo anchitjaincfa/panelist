@@ -301,7 +301,9 @@ export type MarkContractHeldByPlatform = Ev<'MarkContractHeldByPlatform', { paye
 
 /* ── PUBLIC — A7 (3) ── */
 export type SetReadinessAnswer = Ev<'SetReadinessAnswer', { questionKey: string; answer: AssumptionValue }>;
-export type ClearReadinessAnswers = Ev<'ClearReadinessAnswers', Record<string, never>>;
+/** No payload. `Record<never, never>` rather than `Record<string, never>`: the latter carries
+ *  an index signature that makes the envelope's own `id` property unassignable. */
+export type ClearReadinessAnswers = Ev<'ClearReadinessAnswers', Record<never, never>>;
 export type AdoptReadinessResultIntoWorld = Ev<'AdoptReadinessResultIntoWorld', { providerId: ProviderId }>;
 
 /* ────────────────────────────── the union ────────────────────────────── */
