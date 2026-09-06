@@ -1,7 +1,19 @@
 /**
- * A1 — the credentialing demonstration world.
+ * A1 — the credentialing demonstration world. TEST-ONLY.
  *
- * WHY THIS EXISTS. Every credentialing EVENT below goes through `engine/step.ts`, so the
+ * INTEGRATION. This lived at `src/fixtures/credentialing/world.ts` and A1 flagged it for
+ * deletion once the other slices landed. It is not deleted, and the reason is worth stating
+ * rather than hiding: `src/test/credentialing/timeline.test.ts` and `handlers.test.ts` assert
+ * against a CAQH attestation dated forty days BEFORE the world starts, and no event in the
+ * frozen union can express a state that predates day zero. Deleting the fixture would delete
+ * that coverage, not just the crutch.
+ *
+ * What was actually wrong with it was its LOCATION. Under `src/fixtures/**` it looked like a
+ * shared fixture a screen could legitimately fold, which is exactly the mistake this build
+ * made nine times over. It now lives under `src/test/**`, where nothing shipped can reach it,
+ * and `ci/boundaries.mjs` will say so if anyone tries.
+ *
+ * WHY IT SEEDS `observed` DIRECTLY. Every credentialing EVENT below goes through `engine/step.ts`, so the
  * handlers in `engine/handlers/credentialing.ts` are exercised for real. What is placed
  * DIRECTLY into `observed` is the material other agents own and have not landed yet:
  *   - the provider record and its documents (A5's `SetProviderField` and friends are stubs),
@@ -17,8 +29,8 @@
  */
 import { epochDay, isoDate } from '../../core/brand';
 import type { EpochDay } from '../../core/brand';
-import type { EventPayload } from '../worlds/build';
-import { withEventIds } from '../worlds/build';
+import type { EventPayload } from '../../fixtures/worlds/build';
+import { withEventIds } from '../../fixtures/worlds/build';
 import type { EnrollmentKey } from '../../core/grain';
 import type {
   ClaimId, DocumentId, LocationId, PayerId, ProductId, ProviderId, Tin,
@@ -27,7 +39,7 @@ import type {
   ObservedClaim, ObservedDocument, ObservedLocation, ObservedProvider, WorldState,
 } from '../../core/world';
 import { initial, step } from '../../engine/step';
-import { fullName } from '../names';
+import { fullName } from '../../fixtures/names';
 
 export const A1_SCENARIO_ID = 'credentialing-solo-lmft';
 export const A1_SEED = 101;
@@ -133,7 +145,10 @@ function seed(state: WorldState): WorldState {
   const provider: ObservedProvider = {
     id: PRV,
     legalName: fullName(0),
-    npi: '1417309625',
+    // 1417309625 was NOT a valid NPI: the check digit is computed over the 9-digit base
+    // PREFIXED WITH 80840, and that string fails it. Textbook Luhn over the bare nine digits
+    // is the known-wrong version, and this is what it produces.
+    npi: '1417309626',
     licenseType: 'LMFT',
     taxonomyCode: '106H00000X',
     email: 'office@redforkcounseling.example',

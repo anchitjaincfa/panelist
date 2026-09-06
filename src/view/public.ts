@@ -8,11 +8,11 @@
  * A corrupt hash, an oversized payload or a `rulesVersion` mismatch each render a RECOVERABLE
  * screen with "start over" — never a blank page.
  *
- * SEAM NOTE. `engine/public.ts` holds the canonical arithmetic for this domain (bound labels,
- * percentages, the readiness headline). `ci/boundaries.mjs` walks `app -> view -> engine`
- * transitively and rejects it, so this file cannot import the engine today. Where a formatted
- * number is therefore missing it carries a `TODO(view)` marker and renders `unknown` rather
- * than computing anything inline. See the report for the one-line fix.
+ * SEAM NOTE, resolved at integration. `engine/public.ts` holds the canonical arithmetic for
+ * this domain (bound labels, percentages, the readiness headline) and this file calls it.
+ * Boundary 2 is DIRECT-ONLY by design — `app -> view -> engine/format` is required, because
+ * `view/` contains no arithmetic and every display string is produced engine-side. The belief
+ * that the boundary check was transitive here is what left a formatted number missing.
  */
 import type { AssumptionValue } from '../core/events';
 import type { WorldState } from '../core/world';
@@ -24,6 +24,7 @@ import {
   type ReadinessVerdict,
 } from '../data/rulebook/public';
 import { RULES_VERSION } from '../data/rulebook/index';
+import { checkPayload } from '../engine/public';
 import { DEFAULT_SCENARIO_ID, SCENARIOS } from '../fixtures/worlds/index';
 import type {
   Day, EmptyStateModel, ErrorStateModel, PageHeader, ScreenModel, Text,
@@ -664,15 +665,19 @@ export type ShareView = {
 };
 
 export function shareView(state: WorldState, encodedLength: number): ShareView {
-  const overEvents = state.meta.eventCount > MAX_EVENTS;
-  const overDays = state.meta.daysAdvanced > MAX_ADVANCED_DAYS;
-  // TODO(view): encoded size label in KiB from engine/public.ts `bytesLabel`. Byte-to-KiB is
-  // arithmetic and cannot happen here; `checkPayload` already implements it.
-  void encodedLength;
+  // Every bound in one place: `engine/public.checkPayload` owns the byte-to-KiB arithmetic and
+  // the event and day limits, so this cannot disagree with the recoverable screens that use it.
+  const report = checkPayload({
+    encodedBytes: encodedLength,
+    decompressedBytes: encodedLength,
+    eventCount: state.meta.eventCount,
+    daysAdvanced: state.meta.daysAdvanced,
+  });
   return {
+    // The URL itself is built by `WorldProvider`, the only file allowed to touch `location`.
     url: '',
-    encodedSizeLabel: UNKNOWN_TEXT,
-    withinLimits: !overEvents && !overDays,
+    encodedSizeLabel: report.encodedLabel,
+    withinLimits: report.withinLimits,
     limitNotice:
       `A shared link carries at most ${String(MAX_EVENTS)} actions and `
       + `${String(MAX_ADVANCED_DAYS)} advanced days. Past either, the link is refused with an `

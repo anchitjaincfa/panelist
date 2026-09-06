@@ -78,6 +78,26 @@ const RULES = [
     codeOnly: true,
   },
   {
+    // INTEGRATION GATE. SPEC 9: an agent missing a number writes `TODO(view)` and renders a
+    // placeholder rather than computing inline, and acceptance criterion 10 requires zero of
+    // them on the integration branch. This is NOT `codeOnly`: the marker only ever appears in
+    // a comment, so stripping comments would make the rule unable to fire at all - which is
+    // the exact failure mode this file's tripwire exists to catch.
+    id: "todo-view",
+    re: /TODO\(view\)/,
+    why: "A surviving TODO(view) is an unresolved view/engine seam. Acceptance criterion 10: zero on the integration branch. Compute the number in engine/ and render it, or delete the surface.",
+    scope: (r) => under(r, "src"),
+  },
+  {
+    // Acceptance criterion 12: every nav entry renders a real number and no shipped surface
+    // carries a placeholder marker. The loading skeleton is `data-skeleton`, deliberately, so
+    // this rule needs no exception.
+    id: "data-placeholder",
+    re: /data-placeholder/,
+    why: "A shipped screen may not carry a data-placeholder. Every rendered computed value gets data-engine-value; a value that does not exist yet is an EmptyState, not a placeholder.",
+    scope: (r) => under(r, "src/app") || under(r, "src/components"),
+  },
+  {
     id: "browser-globals",
     re: /\b(?:location|window|localStorage|sessionStorage)\s*\.\s*[A-Za-z_$][\w$]*/,
     why: "Only src/app/(app)/WorldProvider.tsx may touch the browser. Everything else uses useWorld() inside <ClientOnly>.",

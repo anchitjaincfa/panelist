@@ -65,7 +65,7 @@ const payloads: readonly EventPayload[] = [
 
   {
     k: 'CreateClaim', claimId: 'clm_1',
-    grain: grain(PRV1, 'mcr', PRD_MCR, TIN1, LOC1), dosIso: isoDate('2026-02-24'),
+    grain: grain(PRV1, 'mcr', PRD_MCR, TIN1, LOC1), dosIso: isoDate('2026-02-13'),
     lines: [{
       claimLineId: 'cln_1', cpt: '90834', units: 1, minutes: minutes(45),
       chargeCents: 18000, modifiers: [], placeOfService: '11', diagnosisCodes: ['F43.23'],
@@ -73,6 +73,8 @@ const payloads: readonly EventPayload[] = [
   },
   { k: 'SubmitClaim', claimId: 'clm_1' },
 
+  // Both dates of service sit BEHIND the clock, which stands on 2026-02-19 here. A claim
+  // dated after the day it was billed is the kind of thing a biller spots instantly.
   // The practice incorporates and opens a second office. The enrollment was approved at the
   // OLD tin and the OLD location; the new claim carries the new pair. Nothing about the
   // provider record changed in a way that would make this visible.
@@ -80,7 +82,7 @@ const payloads: readonly EventPayload[] = [
   { k: 'SetProviderField', providerId: PRV1, field: 'primaryPracticeLocationId', value: LOC2 },
   {
     k: 'CreateClaim', claimId: 'clm_2',
-    grain: grain(PRV1, 'mcr', PRD_MCR, TIN2, LOC2), dosIso: isoDate('2026-03-10'),
+    grain: grain(PRV1, 'mcr', PRD_MCR, TIN2, LOC2), dosIso: isoDate('2026-02-17'),
     lines: [{
       claimLineId: 'cln_2', cpt: '90837', units: 1, minutes: minutes(60),
       chargeCents: 22500, modifiers: [], placeOfService: '11', diagnosisCodes: ['F43.23'],

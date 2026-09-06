@@ -135,4 +135,6 @@ export const FIXTURE_NPIS: readonly string[] = [
   makeNpi('72019468'),
   makeNpi('88304517'),
   makeNpi('93516074'),
+  makeNpi('20674839'),
+  makeNpi('31958602'),
 ];

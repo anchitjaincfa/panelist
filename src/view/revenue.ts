@@ -493,10 +493,9 @@ export function revenueScreen(state: WorldState): ScreenModel<LedgerView> {
 
 /* ────────────────────────────── the whole screen, in one call ──────────────────────────────
  *
- * TODO(view): `useWorld()` still returns the Foundation placeholder `{spec, status, hydrated}`
- * rather than a `WorldState` (see the TODO(f2) markers in `app/(app)/WorldProvider.tsx`), so
- * the screen is fed the compiled-in scenario here. When the provider carries a real world,
- * `revenueBundle` takes the state instead of a scenario id and nothing else changes.
+ * `useWorld()` carries the reduced `WorldState`, so `revenueBundleFor(state, scenarioId)` is
+ * what the screen calls. `revenueBundle(scenarioId)` folds the compiled-in scenario and exists
+ * only for tests and for the prerendered marketing surfaces, which have no live world.
  */
 export type RevenueBundle = {
   readonly scenarioId: string;

@@ -7,7 +7,7 @@
  * build stays green while the project's central claim - "the simulator is
  * blind" - quietly becomes false.
  *
- * So we do not trust the guards. We plant four real violations, one at a time,
+ * So we do not trust the guards. We plant six real violations, one at a time,
  * and assert that the relevant guard FAILS, with the EXPECTED RULE, and then
  * assert the guards pass again on the clean tree. Everything is removed, even
  * on failure.
@@ -16,6 +16,12 @@
  *   b) engine/ -> sim/index -> sim/internal/causal/*  -> transitive graph walk
  *   c) app/ importing engine/*                        -> ESLint boundaries rule
  *   d) `a * b` inside view/                           -> no-restricted-syntax
+ *   e) a surviving TODO(view) marker                  -> ci/greps.mjs `todo-view`
+ *   f) a shipped placeholder attribute in app/        -> ci/greps.mjs `data-placeholder`
+ *
+ * (e) and (f) exist because acceptance criteria 10 and 12 were, until integration,
+ * enforced by nothing at all: the markers were in the brief and in no gate. A criterion
+ * with no gate is a comment.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -91,6 +97,14 @@ function eslintOn(targets) {
     }
   }
   return { status: r.status ?? 1, ruleIds, messages, stderr: r.stderr ?? "" };
+}
+
+function greps() {
+  const r = spawnSync(process.execPath, [path.join(ROOT, "ci", "greps.mjs")], {
+    cwd: ROOT,
+    encoding: "utf8",
+  });
+  return { status: r.status ?? 1, out: (r.stdout ?? "") + (r.stderr ?? "") };
 }
 
 function boundaries() {
@@ -195,6 +209,37 @@ try {
     fs.unlinkSync(f);
     touched.pop();
   }
+
+  // ---- (e) a surviving TODO(view) marker (ci/greps.mjs) -------------------
+  console.log("\ntripwire e: a surviving TODO(view) marker");
+  {
+    // The marker only ever appears in a comment, so the rule must NOT strip comments.
+    // Planting it inside one is the whole point of this case.
+    plant("src/view/__tripwire_todo.ts", "// TODO" + "(view): a number this file cannot compute.\nexport const t = 1;\n");
+    const g = greps();
+    check(
+      "ci/greps.mjs rejects a surviving TODO(view)",
+      g.status !== 0 && /\[todo-view\]/.test(g.out),
+      `exit=${g.status}\n${g.out}`
+    );
+    cleanupOne();
+  }
+
+  // ---- (f) a shipped placeholder attribute (ci/greps.mjs) -----------------
+  console.log("\ntripwire f: a data-placeholder attribute in shipped UI");
+  {
+    plant(
+      "src/app/__tripwire_placeholder.tsx",
+      "export default function T() {\n  return <div data-" + "placeholder>unknown</div>;\n}\n"
+    );
+    const g = greps();
+    check(
+      "ci/greps.mjs rejects a shipped placeholder attribute",
+      g.status !== 0 && /\[data-placeholder\]/.test(g.out),
+      `exit=${g.status}\n${g.out}`
+    );
+    cleanupOne();
+  }
 } finally {
   cleanup();
 }
@@ -206,6 +251,8 @@ console.log("\ntripwire: the guards must PASS on the clean tree");
   check("ESLint clean on the real tree", r.status === 0, `exit=${r.status}\n${r.messages.slice(0, 40).join("\n")}\n${r.stderr}`);
   const b = boundaries();
   check("Transitive graph walk clean on the real tree", b.status === 0, b.out);
+  const g = greps();
+  check("ci/greps.mjs clean on the real tree", g.status === 0, g.out);
 }
 
 if (failures.length) {
@@ -217,7 +264,18 @@ if (failures.length) {
   );
   process.exit(1);
 }
-console.log("\ntripwire: OK - all four violations were caught and the clean tree is green");
+console.log("\ntripwire: OK - all six violations were caught and the clean tree is green");
+
+/** Undo exactly the last file planted. */
+function cleanupOne() {
+  const t = touched.pop();
+  if (!t) return;
+  if (t.prior === null) {
+    if (fs.existsSync(t.file)) fs.unlinkSync(t.file);
+  } else {
+    fs.writeFileSync(t.file, t.prior);
+  }
+}
 
 /** Undo just the files planted since the two shared stubs. */
 function cleanupTwo() {

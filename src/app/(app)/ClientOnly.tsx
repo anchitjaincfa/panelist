@@ -13,7 +13,9 @@
  *     }
  *
  * The skeleton must be deterministic - no widths derived from data, no random
- * shimmer offsets - or it becomes its own hydration mismatch.
+ * shimmer offsets - or it becomes its own hydration mismatch. Its marker is
+ * `data-skeleton`, so the CI grep for a shipped placeholder attribute needs no
+ * exception carved into it for the one legitimate case.
  */
 
 import { useSyncExternalStore, type ReactNode } from "react";
@@ -44,7 +46,7 @@ function subscribeToNothing(): () => void {
 
 export function ScreenSkeleton() {
   return (
-    <div aria-hidden className="space-y-6" data-placeholder-skeleton>
+    <div aria-hidden className="space-y-6" data-skeleton>
       <div className="space-y-2">
         <Skeleton className="h-5 w-56" />
         <Skeleton className="h-3.5 w-80" />

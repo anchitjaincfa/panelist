@@ -24,7 +24,7 @@ export type NavDomain =
   | "revenue"
   | "independence"
   | "provider"
-  | "eval";
+  | "methodology";
 
 export interface NavEntry {
   /** Route path. Also the identity used by the acceptance sweep. */
@@ -111,13 +111,17 @@ export const NAV: readonly NavEntry[] = [
     domain: "provider",
     enabled: true,
   },
+  // INTEGRATION. `/eval` was declared here and never built: agent A8 shipped `eval/TARGETS.md`
+  // and no route, so this entry was a sidebar link to a 404. A dead link is worse than an
+  // absent one, and acceptance criterion 12 requires every entry to render a real number, so
+  // the entry is deleted rather than left dark. `/methodology` is built, so it takes the slot.
   {
-    href: "/eval",
-    label: "Evaluation",
+    href: "/methodology",
+    label: "Methodology",
     group: "Method",
     description:
-      "Pre-registered scoring of the reasoning engine: harm rate, confident-when-unmodelled rate, and top-1 against two baselines.",
-    domain: "eval",
+      "Where every number on these screens comes from, what is cited, what is assumed, and what this sandbox does not claim to know.",
+    domain: "methodology",
     enabled: true,
   },
 ];

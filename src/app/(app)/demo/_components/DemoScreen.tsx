@@ -9,7 +9,7 @@
  */
 
 import Link from "next/link";
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import {
   Badge,
   Callout,
@@ -22,7 +22,6 @@ import {
   type Column,
 } from "@/components/ui";
 import {
-  advanceDayIndex,
   coldStartEmpty,
   CURRENT_RULES_VERSION,
   NOT_ADVICE,
@@ -32,6 +31,7 @@ import {
   versionBannerFor,
   type CompositionRow,
 } from "@/view/public";
+import { coldStartView } from "@/view/simworld";
 import { useWorld } from "../../WorldProvider";
 import { ClockControl } from "./ClockControl";
 import { Recoverable } from "./Recoverable";
@@ -83,15 +83,24 @@ const DOMAIN_LINKS: readonly { readonly href: string; readonly label: string; re
 
 export function DemoScreen({ scenarioId }: { readonly scenarioId: string }) {
   const detail = scenarioDetail(scenarioId);
-  const { spec, status } = useWorld();
-  const [dayIndex, setDayIndex] = useState<number>(detail?.baselineDayIndex ?? 0);
+  const { state, dispatch, reset, spec, status } = useWorld();
 
-  const jump = useCallback((days: number) => {
-    setDayIndex((d) => advanceDayIndex(d, days));
-  }, []);
-  const reset = useCallback(() => {
-    setDayIndex(detail?.baselineDayIndex ?? 0);
-  }, [detail]);
+  // INTEGRATION. This used to be a `useState` day index: the clock moved a label and no
+  // number on any screen changed, because nothing was dispatched into the world. It now
+  // appends a real `AdvanceClock` event, so the composition table, every domain screen and
+  // this scenario's own counts all move together.
+  const jump = useCallback(
+    (days: number) => {
+      dispatch((counters) => ({
+        id: `ev_${String(counters.event + 1)}`,
+        k: "AdvanceClock",
+        days,
+      }));
+    },
+    [dispatch]
+  );
+
+  const coldStart = coldStartView(state);
 
   if (detail === null) {
     return <Recoverable error={unknownScenarioError(scenarioId)} />;
@@ -141,9 +150,9 @@ export function DemoScreen({ scenarioId }: { readonly scenarioId: string }) {
       ) : null}
 
       <ClockControl
-        dayIndex={dayIndex}
+        dayIndex={state.meta.daysAdvanced}
         baselineDayIndex={detail.baselineDayIndex}
-        actionCount={detail.card.actionCount}
+        actionCount={spec.events.length}
         onJump={jump}
         onReset={reset}
       />
@@ -156,16 +165,16 @@ export function DemoScreen({ scenarioId }: { readonly scenarioId: string }) {
           data-engine-value={detail.card.seed}
         />
         <StatTile
-          label="Compiled actions"
-          value={String(detail.card.actionCount)}
-          detail="read from the fixture, not written down"
-          data-engine-value={detail.card.actionCount}
+          label="Actions in this world"
+          value={String(spec.events.length)}
+          detail={`${String(detail.card.actionCount)} compiled in, the rest are yours`}
+          data-engine-value={spec.events.length}
         />
         <StatTile
-          label="Opens on day"
-          value={String(detail.baselineDayIndex)}
-          detail={detail.baselineDisplay}
-          data-engine-value={detail.baselineDayIndex}
+          label="Simulated day"
+          value={String(state.meta.daysAdvanced)}
+          detail={`opens on day ${String(detail.baselineDayIndex)} — ${detail.baselineDisplay}`}
+          data-engine-value={state.meta.daysAdvanced}
         />
         <StatTile
           label="Rulebook"
@@ -194,6 +203,43 @@ export function DemoScreen({ scenarioId }: { readonly scenarioId: string }) {
           />
         )}
       </section>
+
+      {coldStart.mappings.length === 0 ? null : (
+        <section className="space-y-3">
+          <SectionHeader
+            level={2}
+            title="What the import could not decide for you"
+            description={coldStart.explanation}
+          />
+          <Card>
+            <div className="text-2xs text-fg-faint" data-engine-value={coldStart.progressLabel}>
+              {coldStart.importedLabel} · {coldStart.progressLabel}
+            </div>
+            <ul className="mt-2 space-y-2.5">
+              {coldStart.mappings.map((m) => (
+                <li key={m.mappingId} className="text-[0.8125rem] leading-relaxed text-fg-muted">
+                  <span className="text-fg">{m.label}</span>{" "}
+                  <Badge tone={m.blocking ? "warn" : m.rejected ? "neutral" : "ok"} size="sm">
+                    {m.blocking
+                      ? "still open"
+                      : m.rejected
+                        ? "not a clinician"
+                        : `resolved to ${m.chosenLabel ?? "unknown"}`}
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+            {coldStart.firstTaskLabel === null ? null : (
+              <p
+                className="mt-3 border-t border-border pt-2.5 text-[0.8125rem] leading-relaxed text-fg"
+                data-engine-value={coldStart.firstTaskLabel}
+              >
+                {coldStart.firstTaskLabel}
+              </p>
+            )}
+          </Card>
+        </section>
+      )}
 
       <section className="space-y-3">
         <SectionHeader

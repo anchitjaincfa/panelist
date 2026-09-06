@@ -131,7 +131,20 @@ const MODELS: Readonly<Record<string, ScenarioModel>> = {
       { id: 'ros_2', loadDays: 16, rejectedProviderIds: [] },
     ],
   },
-  'cold-start': EMPTY,
+  // COLD START. The practice's own paperwork, already in flight when Panelist was opened.
+  // Non-empty on purpose: a scenario whose whole point is "an empty Panelist is not an empty
+  // practice" cannot be modelled as an empty world.
+  'cold-start': {
+    applications: [
+      { id: 'app_1', payerId: 'nbh', approvalDays: 70, stalls: false },
+    ],
+    claims: [],
+    rosters: [
+      // The plan takes the owner and hands the associate straight back: she has no individual
+      // application anywhere, and the roster file is not a credentialing application.
+      { id: 'ros_1', loadDays: 14, rejectedProviderIds: ['prv_2'] },
+    ],
+  },
 };
 
 export function scenarioModel(scenarioId: string): ScenarioModel {
