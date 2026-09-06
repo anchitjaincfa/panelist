@@ -39,7 +39,13 @@ import {
   verdictTone,
   type CaseTabId,
 } from "@/eval/present";
-import type { ByCauseJson, CaseJson, MetricJson, TargetJson } from "@/eval/types";
+import type {
+  ByCauseJson,
+  CaseJson,
+  LossIndexJson,
+  MetricJson,
+  TargetJson,
+} from "@/eval/types";
 
 const INDEPENDENCE_HEADING = "How independent is this, really?";
 
@@ -68,19 +74,16 @@ function BaselineBar({
 }) {
   return (
     <div className="space-y-1">
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="text-xs font-medium text-fg">{label}</span>
-        <span className="text-xs text-fg-muted" data-engine-value={metric.intervalText}>
-          {metric.intervalText}
-        </span>
-      </div>
       <ConfidenceBar
         percent={metric.valuePercent}
         reading={metric.valueText}
         tone={tone}
         label={label}
+        data-engine-value={metric.valueText}
       />
-      <div className="text-2xs text-fg-faint">{metric.denominatorText}</div>
+      <div className="text-2xs text-fg-faint" data-engine-value={metric.intervalText}>
+        {metric.intervalText} — {metric.denominatorText}
+      </div>
     </div>
   );
 }
@@ -185,7 +188,8 @@ export function EvalScreen() {
     return (
       <ErrorState
         title="The evaluation has not been run on this commit"
-        description="npm run eval writes src/eval/results/latest.json. Until it does, this page has nothing honest to show, so it shows nothing."
+        detail="npm run eval writes src/eval/results/latest.json, and this page renders that file and nothing else. Until the run happens there is nothing honest to show, so it shows nothing."
+        diagnostic="src/eval/results/latest.json schema 0"
       />
     );
   }
@@ -258,6 +262,31 @@ export function EvalScreen() {
       id: "nameable",
       header: "In vocabulary",
       cell: (c) => (c.nameable ? "yes" : "no — unwinnable"),
+    },
+  ];
+
+  const lossIndexColumns: readonly Column<LossIndexJson>[] = [
+    {
+      id: "seed",
+      header: "Seed",
+      cell: (l) => (l.hasCard ? <a className="underline decoration-dotted" href={l.permalink}>{l.seed}</a> : l.seed),
+      engineValue: (l) => l.seed,
+    },
+    { id: "claim", header: "Claim", cell: (l) => l.claimId },
+    { id: "truth", header: "Hidden truth", cell: (l) => l.truthLabel },
+    { id: "answer", header: "What the engine said", cell: (l) => l.top1Title },
+    {
+      id: "confidence",
+      header: "Confidence",
+      align: "right",
+      numeric: true,
+      cell: (l) => l.confidenceText,
+      engineValue: (l) => l.confidenceText,
+    },
+    {
+      id: "verdict",
+      header: "Verdict",
+      cell: (l) => (l.harmful ? <Badge tone="late">Confident and wrong</Badge> : l.verdictLabel),
     },
   ];
 
@@ -381,12 +410,17 @@ export function EvalScreen() {
           />
         </CardHeader>
         <CardBody>
-          <DataTable
-            columns={targetColumns}
-            rows={r.targets}
-            rowKey={(t) => t.id}
-            caption="Pre-registered target bands and what the sealed run produced."
-          />
+          <div className="space-y-3">
+            <DataTable
+              columns={targetColumns}
+              rows={r.targets}
+              rowKey={(t) => t.id}
+              caption="Pre-registered target bands and what the sealed run produced."
+            />
+            <Callout tone="warn" title="Reading the misses">
+              {r.targetsNote}
+            </Callout>
+          </div>
         </CardBody>
       </Card>
 
@@ -420,8 +454,17 @@ export function EvalScreen() {
         <CardBody>
           <div className="space-y-3">
             <div className="text-xs text-fg-muted" data-engine-value={shownCountFor(tab)}>
-              Showing {rows.length} of {shownCountFor(tab)}.
+              Showing {rows.length} detailed of {shownCountFor(tab)} in this category.
             </div>
+            {tab === "losses" && r.lossIndex.length > 0 ? (
+              <DataTable
+                columns={lossIndexColumns}
+                rows={r.lossIndex}
+                rowKey={(l) => `${String(l.seed)}-${l.claimId}`}
+                dense
+                caption="Every loss in the sealed corpus, by seed. The cards below carry the full evidence for the worst of them."
+              />
+            ) : null}
             {rows.length === 0 ? (
               <EmptyState
                 title="Nothing in this tab"

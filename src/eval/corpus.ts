@@ -29,6 +29,7 @@
  * it whatever its cause, so it is invisible to the twin-world test and cannot be a fingerprint.
  */
 import { epochDay, type EpochDay } from '../core/brand';
+import { digest } from '../core/canonical';
 import type { SubjectRef } from '../core/events';
 import type { EnrollmentKey } from '../core/grain';
 import type {
@@ -341,4 +342,26 @@ export function buildEvalWorld(seed: number): EvalWorld {
 
 export function sealedCorpus(): readonly EvalWorld[] {
   return sealedSeeds().map(buildEvalWorld);
+}
+
+/**
+ * `canonicalHash(observedEvidence)`, EXCLUDING evidence ids — including them makes every world
+ * unique and every twin-world argument vacuous. The projection is exactly the one
+ * `src/test/harness/canonical.ts` uses: subject, question, channel, observedOn, issuedOn,
+ * assertedEffectiveDate, assertedTermDate, content.
+ *
+ * Two worlds sharing this hash gave the operator the same artifacts. Anything a reasoner does
+ * differently between them, it did on information no operator had.
+ */
+export function observationHash(evidence: readonly Evidence[]): string {
+  return digest(evidence.map((e) => ({
+    subject: e.subject,
+    question: e.question,
+    channel: e.source.channel,
+    observedOn: e.observedOn,
+    issuedOn: e.issuedOn,
+    assertedEffectiveDate: e.assertedEffectiveDate,
+    assertedTermDate: e.assertedTermDate,
+    content: e.content,
+  })));
 }

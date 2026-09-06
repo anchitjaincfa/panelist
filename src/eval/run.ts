@@ -10,6 +10,8 @@ import type { Evidence } from '../core/world';
 import type { ClaimTriage } from '../engine/enrollment';
 import { summarizeContent, triageAll } from '../engine/enrollment';
 import { dateDisplay } from '../engine/format';
+import { HYPOTHESIS_FAMILIES } from '../data/rulebook/enrollment';
+import type { HypothesisFamily } from '../data/rulebook/enrollment';
 import { COLLISION_FAMILIES } from '../sim/internal/causal/collisions';
 import { ROOT_CAUSES } from '../sim/internal/causal/causes';
 import {
@@ -17,10 +19,13 @@ import {
 } from './baselines';
 import type { BaselinePrediction } from './baselines';
 import {
-  EVAL_HORIZON_DAYS, EVAL_START_DAY, SEALED_FIRST, SEALED_N, SEALED_SCENARIO, sealedCorpus,
+  EVAL_HORIZON_DAYS, EVAL_START_DAY, SEALED_FIRST, SEALED_N, SEALED_SCENARIO,
+  observationHash, sealedCorpus,
 } from './corpus';
 import type { EvalWorld } from './corpus';
-import { CAUSE_LABEL, gradeNoDenial, gradeTriage, isUnnameable } from './grade';
+import {
+  CAUSE_LABEL, CAUSE_TO_FAMILIES, gradeNoDenial, gradeTriage, isUnnameable,
+} from './grade';
 import type { GradedItem } from './grade';
 import {
   BOOTSTRAP_RESAMPLES, BOOTSTRAP_SEED, bpText, clusterBootstrap, denominatorText, intervalText,
@@ -28,7 +33,7 @@ import {
 import type { Cluster, Interval } from './stats';
 import type {
   BaselineJson, ByCauseJson, CaseJson, EvalResults, EvidenceLineJson, HypothesisLineJson,
-  MetricJson, TargetJson,
+  LossIndexJson, MetricJson, TargetJson,
 } from './types';
 
 /* ══════════════════════════════ published constants ══════════════════════════════ */
@@ -284,10 +289,70 @@ function caseRow(world: EvalWorld, item: GradedItem): CaseJson {
   };
 }
 
+/* ══════════════════════════════ the blind ceiling ══════════════════════════════ */
+
+/**
+ * THE HIGHEST SCORE ANY BLIND REASONER COULD GET ON THIS CORPUS.
+ *
+ * The collision families are constructed so that different causes emit identical observations.
+ * A reasoner that is genuinely blind is therefore a FUNCTION of the observations: inside one
+ * group it must answer the same thing every time, whatever the hidden cause is. So the best
+ * possible score is: for each cell of (identical observation stream, same claim), pick the one
+ * family that names the most truths in that cell, and count those.
+ *
+ * This is an ORACLE. It is handed the whole corpus's answer key and allowed to pick per cell,
+ * which no reasoner can do. It is here because it is the honest denominator for reading every
+ * other number on the page — including the pre-registered band, which was written before anyone
+ * had computed it.
+ *
+ * Graded on the LABEL ONLY, so it really is an upper bound.
+ */
+function ceilingWinnable(
+  worlds: readonly EvalWorld[],
+  items: readonly GradedItem[],
+): ReadonlySet<GradedItem> {
+  const hashOf = new Map<number, string>();
+  for (const w of worlds) hashOf.set(w.seed, observationHash(w.evidence));
+
+  const cells = new Map<string, GradedItem[]>();
+  for (const it of items) {
+    const key = `${hashOf.get(it.seed) ?? 'unknown'}|${it.claimId}`;
+    const list = cells.get(key) ?? [];
+    list.push(it);
+    cells.set(key, list);
+  }
+
+  const winnable = new Set<GradedItem>();
+  for (const [, rows] of cells) {
+    let bestFamily: HypothesisFamily | null = null;
+    let bestCount = 0;
+    for (const f of HYPOTHESIS_FAMILIES) {
+      let n = 0;
+      for (const it of rows) {
+        const hit = CAUSE_TO_FAMILIES[it.truth].includes(f)
+          || (it.secondary !== null && CAUSE_TO_FAMILIES[it.secondary].includes(f));
+        if (hit) n += 1;
+      }
+      if (n > bestCount) {
+        bestCount = n;
+        bestFamily = f;
+      }
+    }
+    if (bestFamily === null) continue;
+    for (const it of rows) {
+      const hit = CAUSE_TO_FAMILIES[it.truth].includes(bestFamily)
+        || (it.secondary !== null && CAUSE_TO_FAMILIES[it.secondary].includes(bestFamily));
+      if (hit) winnable.add(it);
+    }
+  }
+  return winnable;
+}
+
 /* ══════════════════════════════ the result ══════════════════════════════ */
 
-const LOSS_CAP = 300;
-const SAMPLE_CAP = 40;
+/** Detail cards are capped so the page stays loadable; the INDEX below lists every loss. */
+const LOSS_CAP = 48;
+const SAMPLE_CAP = 16;
 
 export function buildResults(): EvalResults {
   const { worlds, items } = runCorpus();
@@ -320,6 +385,8 @@ export function buildResults(): EvalResults {
   );
   const nameable = cluster((it) => it.correct, (it) => !it.unwinnable);
   const confident = cluster((it) => it.confident, ALL);
+  const winnable = ceilingWinnable(worlds, items);
+  const ceiling = cluster((it) => winnable.has(it), ALL);
 
   const metrics: readonly MetricJson[] = [
     metric(
@@ -373,6 +440,17 @@ export function buildResults(): EvalResults {
       + 'vocabulary at all. Reported alongside M3, never instead of it.',
       'nameable items',
       nameable,
+    ),
+    metric(
+      'M7',
+      'Ceiling for any blind reasoner',
+      'The highest label-only score any function of the observations could reach on this corpus. '
+      + 'Inside a collision family the observations are identical, so a blind reasoner must give '
+      + 'one answer to every cause in it; this is an oracle handed the answer key and allowed to '
+      + 'pick the best single answer per family. Every other accuracy number on this page, ours '
+      + 'and both baselines, is bounded by it.',
+      'denial-attribution items',
+      ceiling,
     ),
     metric(
       'M6',
@@ -474,6 +552,20 @@ export function buildResults(): EvalResults {
     },
   ];
 
+  const missed = targets.filter((t) => t.status === 'missed').map((t) => t.quantity);
+  const targetsNote = missed.length === 0
+    ? 'Every band with a registered range was met. The bands were registered before the engine '
+      + 'existed and have not been edited since.'
+    : `${missed.join(' and ')} landed OUTSIDE the registered band, and the band stands as `
+      + 'written. Two things account for most of it, and neither is fixed by tuning. First, the '
+      + `ceiling: inside a collision family the observations are identical, so no blind reasoner `
+      + `can score above ${bpText(ceiling.bp)} on this corpus, and the top-1 band was registered `
+      + 'before anyone had computed that number — the band was too generous for the corpus it '
+      + `was written about. Second, over-confidence: the engine asserts a mechanism at 70% or `
+      + `more on ${bpText(confident.bp)} of items, and a confident answer inside a collision `
+      + 'family is wrong on every other cause in that family by construction. The reasoner is '
+      + 'not this page’s to adjust, and a disclosed miss is worth more than an engineered hit.';
+
   /* ── per-cause breakdown ── */
   const byCause: ByCauseJson[] = [];
   for (const cause of ROOT_CAUSES) {
@@ -519,6 +611,17 @@ export function buildResults(): EvalResults {
   const winItems = items.filter((it) => it.correct);
 
   const losses = rowsFor(lossItems, LOSS_CAP);
+  const lossIndex: readonly LossIndexJson[] = lossItems.map((it, i) => ({
+    seed: it.seed,
+    claimId: it.claimId,
+    permalink: `#case-${String(it.seed)}-${it.claimId === '' ? 'none' : it.claimId}`,
+    truthLabel: CAUSE_LABEL[it.truth],
+    top1Title: it.top1Title,
+    confidenceText: it.confidenceBp === null ? 'no confidence' : bpText(it.confidenceBp),
+    verdictLabel: VERDICT_LABEL[it.verdict] ?? it.verdict,
+    harmful: it.harmful,
+    hasCard: i < LOSS_CAP,
+  }));
   const abstentions = rowsFor(abstainItems, SAMPLE_CAP);
   const wins = rowsFor(winItems, SAMPLE_CAP);
 
@@ -547,11 +650,13 @@ export function buildResults(): EvalResults {
     metrics,
     baselines,
     targets,
+    targetsNote,
     byCause,
     losses,
+    lossIndex,
     abstentions,
     wins,
-    lossesShown: losses.length,
+    lossesShown: lossItems.length,
     abstentionsShown: abstainItems.length,
     winsShown: winItems.length,
     independenceParagraph: INDEPENDENCE_PARAGRAPH,

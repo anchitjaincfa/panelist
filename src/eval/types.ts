@@ -92,6 +92,19 @@ export type CaseJson = {
   readonly hypotheses: readonly HypothesisLineJson[];
 };
 
+/** One line per loss. Every loss in the corpus appears here, not only the ones with cards. */
+export type LossIndexJson = {
+  readonly seed: number;
+  readonly claimId: string;
+  readonly permalink: string;
+  readonly truthLabel: string;
+  readonly top1Title: string;
+  readonly confidenceText: string;
+  readonly verdictLabel: string;
+  readonly harmful: boolean;
+  readonly hasCard: boolean;
+};
+
 export type ByCauseJson = {
   readonly cause: string;
   readonly label: string;
@@ -142,8 +155,10 @@ export type EvalResults = {
   readonly metrics: readonly MetricJson[];
   readonly baselines: readonly BaselineJson[];
   readonly targets: readonly TargetJson[];
+  readonly targetsNote: string;
   readonly byCause: readonly ByCauseJson[];
   readonly losses: readonly CaseJson[];
+  readonly lossIndex: readonly LossIndexJson[];
   readonly abstentions: readonly CaseJson[];
   readonly wins: readonly CaseJson[];
   readonly lossesShown: number;
