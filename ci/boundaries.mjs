@@ -95,7 +95,16 @@ const under = (f, dir) => {
 
 const ZONES = [
   { targets: ["src/engine", "src/view", "src/app"], forbidden: ["src/sim/internal"], why: "Boundary 1: the reasoning engine and the UI have no import path to the simulator's hidden causes." },
-  { targets: ["src/app"], forbidden: ["src/engine", "src/sim"], why: "Boundary 2: app/** composes view/** only." },
+  {
+    targets: ["src/app"],
+    forbidden: ["src/engine", "src/sim"],
+    // DIRECT ONLY. `app -> view -> engine/format` is REQUIRED by the architecture: view/ contains
+    // no arithmetic, so every display string is produced engine-side. A transitive rule here would
+    // forbid every screen that renders a computed number. Boundary 1 stays transitive because
+    // `engine -> sim/index -> sim/internal` is exactly the leak it exists to catch.
+    directOnly: true,
+    why: "Boundary 2: app/** composes view/** only (direct imports of engine/ or sim/ are forbidden).",
+  },
 ];
 
 const violations = [];
@@ -115,7 +124,8 @@ for (const zone of ZONES) {
         seen.add(next);
         const chain2 = [...chain, next];
         if (zone.forbidden.some((d) => under(next, d))) {
-          violations.push({ zone, chain: chain2 });
+          // chain2 is [start, ..., next]; a direct import is length 2.
+          if (!zone.directOnly || chain2.length === 2) violations.push({ zone, chain: chain2 });
           continue;
         }
         queue.push(chain2);
