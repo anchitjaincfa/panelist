@@ -12,6 +12,8 @@
     "noDenialWorlds": 12,
     "conjunctiveWorlds": 16,
     "unwinnableItems": 26,
+    "twinGroups": 10,
+    "twinGroupsWithMultipleTruths": 10,
     "bootstrapSeed": 20260906,
     "bootstrapResamples": 2000
   },
