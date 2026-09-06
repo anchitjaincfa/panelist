@@ -1,0 +1,48 @@
+name: scaffold
+on:
+  workflow_dispatch:
+    inputs:
+      next_version:
+        description: create-next-app version
+        default: latest
+permissions:
+  contents: write
+jobs:
+  scaffold:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Generate app
+        run: |
+          cd /tmp
+          npx --yes create-next-app@${{ inputs.next_version }} app \
+            --ts --tailwind --eslint --app --src-dir --import-alias "@/*" \
+            --use-npm --skip-install --yes --disable-git
+          echo "--- generated tree ---"
+          find /tmp/app -type f -not -path "*/node_modules/*" | sort
+          echo "--- package.json ---"
+          cat /tmp/app/package.json
+      - name: Overlay into repo (never touch .github)
+        run: |
+          rsync -a --exclude '.git' --exclude '.github' /tmp/app/ ./
+          git status --short
+      - name: Install + typegen + build (prove it works)
+        run: |
+          npm install
+          npx next typegen || echo "typegen not available"
+          npx tsc --noEmit
+          npm run build
+      - name: Record resolved versions
+        run: npm ls next react react-dom typescript tailwindcss eslint --depth=0 || true
+      - name: Push generated branch
+        run: |
+          git config user.name "panelist-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git checkout -b generated/scaffold-${{ github.run_id }}
+          git add -A
+          git commit -m "scaffold: create-next-app output + verified lockfile (run ${{ github.run_id }})"
+          git push origin generated/scaffold-${{ github.run_id }}
