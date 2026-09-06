@@ -132,8 +132,9 @@ export const HYPOTHESIS_DEFINITIONS: Cited<readonly HypothesisDefinition[]> = ci
       plainLanguage: 'You are on the panel, but not under the tax ID this claim was billed with.',
       scope: 'sibling_grain',
       correction:
-        'Confirm in writing which tax ID the payer holds for this contract before changing '
-        + 'anything, then reconcile the billing tax ID and the payer record.',
+        'Get the payer to state in writing which tax ID it holds for this contract. If that is '
+        + 'not the one the claim billed under, the disagreement itself is what has to be '
+        + 'settled with the payer. Panelist does not tell you which side to change.',
       predictions: [
         { question: 'enrollment_status', expect: 'active, but under a different tax ID' },
         { question: 'effective_date', expect: 'a date on or before the date of service' },
