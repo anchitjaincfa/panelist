@@ -111,10 +111,19 @@ export const NAV: readonly NavEntry[] = [
     domain: "provider",
     enabled: true,
   },
-  // INTEGRATION. `/eval` was declared here and never built: agent A8 shipped `eval/TARGETS.md`
-  // and no route, so this entry was a sidebar link to a 404. A dead link is worse than an
-  // absent one, and acceptance criterion 12 requires every entry to render a real number, so
-  // the entry is deleted rather than left dark. `/methodology` is built, so it takes the slot.
+  // `/eval` was briefly removed during integration because the route did not exist yet — the
+  // eval harness was being built in parallel and had not landed. It has since shipped
+  // (`src/eval/**` + `src/app/(app)/eval/`), so the entry is restored. It is the scoreboard
+  // that publishes where the reasoner is WRONG, which is the point of shipping it at all.
+  {
+    href: "/eval",
+    label: "How often it is wrong",
+    group: "Method",
+    description:
+      "Scored against hidden ground truth on 300 sealed worlds: harm rate, abstention, and accuracy beside a majority-class and a denial-code-lookup baseline. Losses first.",
+    domain: "evalx",
+    enabled: true,
+  },
   {
     href: "/methodology",
     label: "Methodology",
