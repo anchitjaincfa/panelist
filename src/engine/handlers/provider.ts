@@ -222,7 +222,7 @@ export const providerHandlers = {
     if (ev.licenseNumber.trim().length === 0) {
       return reject('BAD_PAYLOAD', 'licence number is empty');
     }
-    const p = providerOr(state, ev.documentId.startsWith('doc_') ? ev.providerId : ev.providerId);
+    const p = providerOr(state, ev.providerId);
     if (p.licenses.some((l) => l.state === ev.state && l.licenseNumber === ev.licenseNumber)) {
       return reject('DUPLICATE_ID',
         `${ev.state} licence ${ev.licenseNumber} is already on file`);
