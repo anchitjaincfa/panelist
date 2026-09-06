@@ -80,9 +80,13 @@ const payloads: readonly EventPayload[] = [
   { k: 'AdvanceClock', days: 30 },
 
   // ── first claims ────────────────────────────────────────────────────────────────────────
+  // The clock stands on 2026-02-04 here, so both dates of service are in the PAST. They used
+  // to be 2026-02-09 and 2026-02-11 — five and seven days in the FUTURE — which is a claim
+  // billed for a session that had not happened yet. Invariant I3 only checked the date of
+  // service against `today` at the END of the fixture, by which point it was true again.
   {
     k: 'CreateClaim', claimId: 'clm_1',
-    grain: grain(PRV1, 'mcr', PRD_MCR, TIN1, LOC1), dosIso: isoDate('2026-02-09'),
+    grain: grain(PRV1, 'mcr', PRD_MCR, TIN1, LOC1), dosIso: isoDate('2026-02-02'),
     lines: [{
       claimLineId: 'cln_1', cpt: '90837', units: 1, minutes: minutes(55),
       chargeCents: 20000, modifiers: [], placeOfService: '11', diagnosisCodes: ['F41.1'],
@@ -93,7 +97,7 @@ const payloads: readonly EventPayload[] = [
   // Cascadia Behavioral, so this one is going to come back CO-109.
   {
     k: 'CreateClaim', claimId: 'clm_2',
-    grain: grain(PRV1, 'mrd', PRD_MRD, TIN1, LOC1), dosIso: isoDate('2026-02-11'),
+    grain: grain(PRV1, 'mrd', PRD_MRD, TIN1, LOC1), dosIso: isoDate('2026-02-03'),
     lines: [{
       claimLineId: 'cln_2', cpt: '90834', units: 1, minutes: minutes(45),
       chargeCents: 16000, modifiers: [], placeOfService: '11', diagnosisCodes: ['F33.1'],

@@ -153,8 +153,10 @@ describe('psyd-sacramento · the identity seam', () => {
     if (denied !== undefined) {
       expect(carcsIn(denied)).toContain('CO-B7');
       // The seam: the claim's own 5-tuple, not the provider's current record.
-      expect(denied.grain.tin).toBe('tin_2');
-      expect(denied.grain.locationId).toBe('loc_2');
+      expect(denied.billingTin).toBe('tin_2');
+      expect(denied.serviceLocationId).toBe('loc_2');
+      const provider = state.observed.providers['prv_1'];
+      expect(provider?.primaryTin).toBe('tin_2');
     }
   });
 
