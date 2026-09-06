@@ -210,7 +210,7 @@ describe('the fee-schedule browser', () => {
     expect(first?.allowedLabel).toBe(ownContractRateView(adjudicated).displayValue);
   });
 
-  it('works the same on the shipped demo, where no license type is on file yet', () => {
+  it('works the same on the shipped demo, now that a license type is on file', () => {
     const s = SCENARIOS[0];
     expect(s).toBeDefined();
     if (s === undefined) return;
@@ -218,8 +218,11 @@ describe('the fee-schedule browser', () => {
     const first = feeScheduleView(state).rows.find((r) => r.cptLabel === '90837');
     expect(first?.allowedLabel).toBe('$125.25');
     expect(first?.allowedLabel).toBe(ownContractRateView(state).displayValue);
-    // The number exists only because the license level is ASSUMED, and it says so.
-    expect(first?.provenanceLabel).toBe('estimated');
+    // A5's provider record now puts a real license type on file, so the 75% masters-level
+    // differential is STATUTORY rather than an assumption we had to label. The cents are
+    // unchanged (12525 either way) — only the provenance improved. If this ever reads
+    // 'estimated' again, a provider record stopped landing in the shipped scenario.
+    expect(first?.provenanceLabel).toBe('statutory');
   });
 });
 
