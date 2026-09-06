@@ -89,6 +89,11 @@ const WHAT_THIS_DOES_NOT_MEASURE: readonly string[] = [
   + 'reasoning discipline, not a market study.',
   'Nothing here is validated against real claims data. No real payer, practice, clinician or '
   + 'claim appears anywhere in it.',
+  'Two of the ten hidden causes — a reversed NPI and a wrong tax ID or service location — emit '
+  + 'nothing in this generator that could separate them from the other cause in their collision '
+  + 'family: the enrollment record the operator can see is identical either way. Those items are '
+  + 'counted, they are lost, and the ceiling number is where that shows up. It is a limit of the '
+  + 'simulated world, not a defence of the score.',
 ];
 
 const CI_ASSERTIONS: readonly string[] = [

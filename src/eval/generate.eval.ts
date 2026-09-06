@@ -42,7 +42,7 @@ describe('sealed evaluation', () => {
     };
     const lines = [
       `worlds ${String(results.corpus.worlds)}, items ${String(results.corpus.items)}`,
-      line('M1'), line('M2'), line('M3'), line('M3L'), line('M4'), line('M5'),
+      line('M1'), line('M2'), line('M3'), line('M3L'), line('M4'), line('M5'), line('M6'), line('M7'),
       ...results.baselines.map((b) => `${b.id}: ${b.top1.intervalText} top-1, ${b.harm.intervalText} harm`),
       ...results.targets.map((t) => `${t.id} ${t.quantity} band ${t.band}: ${t.status} — ${t.observed}`),
     ];
