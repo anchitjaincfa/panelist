@@ -43,7 +43,7 @@ Each is reported with a cluster-bootstrap 95% CI at world level.
 |---|---|---|
 | **M1** | **Harm rate** (the hero number) | `P(top-1 is wrong AND confidence >= 0.7)` over all non-abstained items, denominator includes abstentions |
 | **M2** | **Confident-on-unmodeled rate** | `P(confidence >= 0.7 \| truth = OTHER_UNMODELED)` — when the true cause was outside our vocabulary, how often did we confidently assert one anyway |
-| **M3** | **Top-1 accuracy** | exact-match on root cause, charted beside **B0** (majority-class baseline) and **B1** (denial-code lookup table — the "traceback" strawman) |
+| **M3** | **Top-1 accuracy** | exact-match on root cause, charted beside **B0** (majority-class baseline) and **B1** (denial-code lookup table — the naive single-cause strawman) |
 
 Reported alongside, not as headlines: abstention rate, per-cause confusion, calibration curve.
 
