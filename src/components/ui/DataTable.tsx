@@ -45,7 +45,10 @@ export interface DataTableProps<Row> {
   readonly className?: string | undefined;
 }
 
-function alignClass(col: Column<unknown>): string {
+function alignClass(col: {
+  readonly align?: "left" | "right" | "center" | undefined;
+  readonly numeric?: boolean | undefined;
+}): string {
   const a = col.align ?? (col.numeric ? "right" : "left");
   return a === "right" ? "text-right" : a === "center" ? "text-center" : "text-left";
 }
@@ -98,7 +101,7 @@ export function DataTable<Row>({
                   className={cn(
                     "text-2xs font-medium uppercase text-fg-faint whitespace-nowrap",
                     pad,
-                    alignClass(col as Column<unknown>)
+                    alignClass(col)
                   )}
                 >
                   {sortable ? (
@@ -143,7 +146,7 @@ export function DataTable<Row>({
                     className={cn(
                       pad,
                       "align-middle text-fg",
-                      alignClass(col as Column<unknown>),
+                      alignClass(col),
                       col.numeric && "[font-variant-numeric:tabular-nums]"
                     )}
                   >

@@ -16,7 +16,7 @@
  * shimmer offsets - or it becomes its own hydration mismatch.
  */
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { Skeleton } from "@/components/ui/Skeleton";
 
 export function ClientOnly({
@@ -26,15 +26,20 @@ export function ClientOnly({
   children: ReactNode;
   fallback?: ReactNode | undefined;
 }) {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  // useSyncExternalStore rather than setState-in-an-effect: the server
+  // snapshot is `false` and the client snapshot is `true`, which is exactly the
+  // "am I hydrated" question, and React 19's lint rules reject the effect form.
+  const mounted = useSyncExternalStore(subscribeToNothing, () => true, () => false);
 
   if (!mounted) {
     return <>{fallback ?? <ScreenSkeleton />}</>;
   }
   return <>{children}</>;
+}
+
+/** Mount state never changes after hydration, so there is nothing to subscribe to. */
+function subscribeToNothing(): () => void {
+  return () => {};
 }
 
 export function ScreenSkeleton() {
