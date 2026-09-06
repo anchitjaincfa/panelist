@@ -1,0 +1,53 @@
+name: eval
+
+# The sealed evaluation. Separate from `ci` so that a red eval says exactly one thing, and so
+# that regenerating the published results cannot race the rest of the build.
+#
+# `npm run eval` writes src/eval/results/latest.json and FAILS on the pre-registered failure
+# conditions in src/eval/TARGETS.md — including the one that fails the build for scoring too
+# well. The results file is then committed back, with [skip ci] so the commit does not chase
+# its own tail. A run that changes nothing commits nothing.
+
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: eval-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  seal:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - run: node ci/evalseal.mjs
+
+  eval:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - run: npm install --no-audit --no-fund
+      - run: npm run eval
+      - name: Commit the results if they changed
+        if: github.event_name != 'pull_request'
+        run: |
+          if git diff --quiet -- src/eval/results/latest.json; then
+            echo "eval results unchanged"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/eval/results/latest.json
+          git commit -m "eval: refresh sealed results [skip ci]"
+          git push origin HEAD:${{ github.ref_name }}
