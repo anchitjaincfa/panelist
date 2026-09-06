@@ -47,6 +47,8 @@ function walk(dir, out = []) {
 const SPEC_RE =
   /(?:^|[\s;}])(?:import|export)\s+(?:type\s+)?[^'"()]*?from\s*['"]([^'"]+)['"]|(?:^|[\s;}])import\s*['"]([^'"]+)['"]|\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)|\brequire\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
 
+const REEXPORT_RE = /(?:^|[\s;}])export\s+(?:type\s+)?[^'"()]*?from\s*['"]([^'"]+)['"]/g;
+
 /** @param {string} file */
 function specifiers(file) {
   const src = fs.readFileSync(file, "utf8");
@@ -55,8 +57,20 @@ function specifiers(file) {
     const s = m[1] ?? m[2] ?? m[3] ?? m[4];
     if (s) found.add(s);
   }
-  return [...found];
+  const reexported = new Set();
+  for (const m of src.matchAll(REEXPORT_RE)) {
+    if (m[1]) reexported.add(m[1]);
+  }
+  return [...found].map((spec) => ({ spec, reexport: reexported.has(spec) }));
 }
+
+// `src/sim/index.ts` is the simulator's SEALED public API. Reaching it from engine/ is legal and
+// necessary — `engine/step.ts` calls `advance()`, and any real implementation of `advance()` must
+// import the hidden world. What must never happen is a hidden cause CROSSING that surface, and
+// only a RE-EXPORT can do that: a plain `import` inside index.ts is private to the module. So the
+// walk follows re-export edges out of the seal (exactly what tripwire (b) plants) and stops at
+// plain imports. Without this, a non-empty simulator is impossible by construction.
+const SEALED_BARRIERS = ["src/sim/index.ts"];
 
 function resolveSpec(fromFile, spec) {
   let base = null;
@@ -79,9 +93,9 @@ const unresolved = [];
 
 for (const f of files) {
   const edges = [];
-  for (const spec of specifiers(f)) {
+  for (const { spec, reexport } of specifiers(f)) {
     const r = resolveSpec(f, spec);
-    if (r.kind === "file") edges.push(r.file);
+    if (r.kind === "file") edges.push({ file: r.file, reexport });
     else if (r.kind === "unresolved") unresolved.push(`${path.relative(ROOT, f)} -> "${spec}"`);
   }
   graph.set(f, edges);
@@ -119,7 +133,10 @@ for (const zone of ZONES) {
     while (queue.length) {
       const chain = queue.shift();
       const node = chain[chain.length - 1];
-      for (const next of graph.get(node) ?? []) {
+      const sealed = SEALED_BARRIERS.some((b) => rel(node) === b) && node !== start;
+      for (const edge of graph.get(node) ?? []) {
+        if (sealed && !edge.reexport) continue;
+        const next = edge.file;
         if (seen.has(next)) continue;
         seen.add(next);
         const chain2 = [...chain, next];
