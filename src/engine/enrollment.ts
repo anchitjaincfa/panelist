@@ -898,6 +898,13 @@ export function discriminatingProbes(
   return probes;
 }
 
+/** What an action costs you, with no latency claim attached. */
+export function actionCostLabel(actions: number): string {
+  return actions === 0
+    ? 'costs no action budget'
+    : `costs ${integer(actions)} of your ${integer(ACTIONS_PER_DAY)} daily actions`;
+}
+
 export function costLabelFor(actions: number, latencyDays: number): string {
   const a = actions === 0
     ? 'no action budget'
@@ -1602,7 +1609,7 @@ export function workQueue(state: WorldState): readonly WorkItem[] {
       why: r.why,
       channelLabel: r.channelLabel,
       actionCost: r.actionCost,
-      costLabel: costLabelFor(r.actionCost, 0),
+      costLabel: actionCostLabel(r.actionCost),
       dueDay: r.dueDay,
       dueFromToday: r.dueDay === null ? null : r.dueDay - today,
       provesDone: r.provesDone,
